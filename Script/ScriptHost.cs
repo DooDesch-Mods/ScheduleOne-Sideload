@@ -846,6 +846,42 @@ namespace Sideload.Script
             Engine.SetValue("devicePixelRatio", 1);
         }
 
+        /// <summary>
+        /// The page's language, under the names a web page already knows.
+        ///
+        /// `navigator.language` and the `languagechange` event are the browser's own, so web code and libraries such as
+        /// i18next work unchanged. `t("English text", ...args)` is the lookup a page without a library uses: it
+        /// returns the translation from the bundle's Localization/&lt;code&gt;.json, or the English text, with {0}, {1}
+        /// replaced by the arguments. A page that declares its own `t` replaces this one.
+        /// </summary>
+        internal void InstallText(PageText text)
+        {
+            if (text == null) return;
+
+            Engine.SetValue("t", new ClrFunction(Engine, "t", (_, a) =>
+            {
+                if (a.Length == 0 || a[0].IsNull() || a[0].IsUndefined()) return a.Length == 0 ? JsValue.Undefined : a[0];
+
+                string result = text.T(a[0].ToString());
+                for (int i = 1; i < a.Length; i++)
+                    result = result.Replace("{" + (i - 1) + "}", a[i].IsNull() || a[i].IsUndefined() ? "" : a[i].ToString());
+                return result;
+            }));
+
+            var navigator = new JsObject(Engine);
+            navigator.FastSetProperty("language", new GetSetPropertyDescriptor(
+                new ClrFunction(Engine, "language", (_, _) => text.Language), null, false, true));
+            navigator.FastSetProperty("languages", new GetSetPropertyDescriptor(
+                new ClrFunction(Engine, "languages", (_, _) => new JsArray(Engine, new JsValue[] { text.Language })),
+                null, false, true));
+
+            // Web code reads these without checking that they exist; an object without them would throw where
+            // "no navigator at all" was guarded by a typeof check.
+            navigator.FastSetProperty("userAgent", new PropertyDescriptor("Sideload", false, false, true));
+            navigator.FastSetProperty("onLine", new PropertyDescriptor(true, false, false, true));
+            Engine.SetValue("navigator", navigator);
+        }
+
         private INode Root() => (INode)_document.Body ?? _document.DocumentElement;
 
         private float[] Viewport() => OnViewportRequested?.Invoke() ?? new[] { 0f, 0f };

@@ -67,6 +67,9 @@ namespace Sideload.Host
         private StyleContext _context;
         private Interaction _interaction;
         private ScriptHost _script;
+
+        /// <summary>The page's translations in the player's language. Built with the page, followed on every tick.</summary>
+        private PageText _text;
         private Dictionary<IElement, Painter.PaintedBox> _painted;
         private Dictionary<IElement, RectTransform> _survivors;
         private LayoutNode _tree;
@@ -376,6 +379,8 @@ namespace Sideload.Host
 
             // Transitions are NOT driven from here - see TickAll. One registry serves every view, so a per-view
             // call ran it once per mounted view.
+            if (_text != null && _script != null && !_script.Failed && _text.Refresh()) OnLanguageChanged();
+
             using (Profiling.Phase.Of("sideload.script")) _script?.Tick(deltaSeconds);
 
             // Nothing is laid out while the app is off screen, and the pending flags are deliberately LEFT SET so it
@@ -641,7 +646,14 @@ namespace Sideload.Host
                 _script.OnTextOnlyChange = Retext;
                 _script.OnPointerCaptureRequested = OnPointerCapture;
                 _script.OnPointerCaptureQueried = CapturedElement;
+
+                // Marked text is translated before the scripts run, so a script that reads it sees the player's
+                // language, and once more after them for elements the scripts built.
+                _text = new PageText(_appId, _bundle);
+                _script.InstallText(_text);
+                _text.Apply(_document);
                 RunScripts(_document);
+                _text.Apply(_document);
                 script = phase.ElapsedMilliseconds;
 
                 Render(cssW, cssH, hostW, hostH, scale);
@@ -794,6 +806,18 @@ namespace Sideload.Host
         /// that a handler touching twenty nodes rebuilds the page once, not twenty times.
         /// </summary>
         private void QueueRebuild() => _rebuildQueued = true;
+
+        /// <summary>
+        /// The player picked another language in the game settings. Marked text follows by itself; the page hears
+        /// `languagechange` on window, the browser's own event, to redraw what its script wrote with `t()`.
+        /// </summary>
+        private void OnLanguageChanged()
+        {
+            int changed = _text.Apply(_document);
+            Core.Log?.Msg($"{_appId}: language is now {_text.Language}, {changed} marked text(s) updated.");
+            _script.Dispatch(_document?.Body ?? _document?.DocumentElement, "languagechange");
+            QueueRebuild();
+        }
 
         /// <summary>
         /// Throw the uGUI objects away and build them again from the mutated document. Two things must survive that,
