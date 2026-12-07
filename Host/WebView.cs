@@ -732,6 +732,7 @@ namespace Sideload.Host
 
             IElement body = _document.Body ?? _document.DocumentElement;
             DocumentScroll.Propagate(body, styles);
+            ComputedStyle canvas = CanvasBackground.Take(body, styles);
             LayoutNode tree = DomBuilder.Build(body, styles, generated);
             if (tree == null) { ShowError("the document has no renderable content"); return; }
 
@@ -750,7 +751,7 @@ namespace Sideload.Host
             long tLayout = split.ElapsedMilliseconds;
 
             _painted = Painter.Paint(tree, _root, new Vector2(cssW, cssH),
-                                     _inputs, OnInputChanged, OnInputSubmitted, _survivors, _bundle, _appId);
+                                     _inputs, OnInputChanged, OnInputSubmitted, _survivors, _bundle, _appId, canvas);
             DropUnusedSurvivors();
             _survivors = null;
             long tPaint = split.ElapsedMilliseconds;
@@ -1561,6 +1562,15 @@ namespace Sideload.Host
 
         private void OnStateChanged(IElement element)
         {
+            // The background of <html> and <body> may be painted on the canvas instead of their own box
+            // (Css/CanvasBackground), which only a full render redraws.
+            if (element != null && _document != null
+                && (element == _document.Body || element == _document.DocumentElement))
+            {
+                QueueRebuild();
+                return;
+            }
+
             try
             {
                 // A popup row has its own document and its own sheet; resolving the page would not find it.
