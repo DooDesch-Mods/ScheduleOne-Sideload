@@ -1,8 +1,9 @@
 using AngleSharp.Dom;
 using DooDesch.Localization;
 using Sideload.Bundle;
+using Sideload.Script;
 
-namespace Sideload.Script
+namespace Sideload.Host
 {
     /// <summary>
     /// One page's translations, in the player's language.
@@ -16,7 +17,7 @@ namespace Sideload.Script
     /// English needs no file: a missing file or a missing line shows the English text, so a page without any
     /// translations behaves exactly as before.
     /// </summary>
-    internal sealed class PageText
+    internal sealed class PageText : IPageText
     {
         private const string Folder = "Localization/";
         private const string Attribute = "data-l10n";
@@ -35,7 +36,7 @@ namespace Sideload.Script
         }
 
         /// <summary>Two-letter code of the language the page is shown in ("en", "de", "ja", ...).</summary>
-        internal string Language { get; private set; } = "en";
+        public string Language { get; private set; } = "en";
 
         /// <summary>
         /// Picks up a language switch. True when the language changed and the page has to be translated again.
@@ -51,7 +52,7 @@ namespace Sideload.Script
         }
 
         /// <summary>The translation of an English text, or the text itself when there is none.</summary>
-        internal string T(string english)
+        public string T(string english)
         {
             if (english == null) return null;
             return _table.TryGetValue(english, out string text) && !string.IsNullOrEmpty(text) ? text : english;

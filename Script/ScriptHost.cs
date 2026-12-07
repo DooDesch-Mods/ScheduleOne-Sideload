@@ -854,7 +854,7 @@ namespace Sideload.Script
         /// returns the translation from the bundle's Localization/&lt;code&gt;.json, or the English text, with {0}, {1}
         /// replaced by the arguments. A page that declares its own `t` replaces this one.
         /// </summary>
-        internal void InstallText(PageText text)
+        internal void InstallText(IPageText text)
         {
             if (text == null) return;
 
