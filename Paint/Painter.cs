@@ -137,7 +137,7 @@ namespace Sideload.Paint
             Action<AngleSharp.Dom.IElement, string> inputChanged,
             Action<AngleSharp.Dom.IElement, string> inputSubmitted,
             Dictionary<AngleSharp.Dom.IElement, RectTransform> reuse = null,
-            Bundle.AppBundle bundle = null, string appId = null)
+            Bundle.AppBundle bundle = null, string appId = null, ComputedStyle canvas = null)
         {
             var painted = new Dictionary<AngleSharp.Dom.IElement, PaintedBox>();
             if (root == null || host == null) return painted;
@@ -172,6 +172,15 @@ namespace Sideload.Paint
             _topLayer = topLayer;
             try
             {
+                // The root background, over the whole viewport and under everything else (Css/CanvasBackground).
+                // First child of the view root, so it draws first.
+                if (canvas != null)
+                {
+                    RectTransform back = UiFactory.Rect("canvas-background", host);
+                    UiFactory.PlaceFromTopLeft(back, 0f, 0f, viewSize.x, viewSize.y);
+                    BoxRenderer.Paint(back, ToVisual(canvas, viewSize.x, viewSize.y), viewSize.x, viewSize.y);
+                }
+
                 PaintNode(root, host, 0, painted, 0f, 0f);
 
                 // The top layer: every `position: fixed` box, hoisted out of wherever it was written and drawn here
