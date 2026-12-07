@@ -5,6 +5,22 @@ All notable changes to Sideload are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [1.37.0] - 2026-12-07
+
+### Added
+
+- Phone pages show their text in the player's language: `Localization/<code>.json` in the bundle, `data-l10n`, `t()`
+  and `navigator.language`. `languagechange` fires on a switch.
+
+### Changed
+
+- Ready for game update 0.4.8 (also runs on 0.4.7).
+
+### Fixed
+
+- Japanese and Chinese text in phone apps wraps inside its box instead of running past the edge.
+- A page with a background on `body` or `html` fills the whole phone screen, even when its content is short.
+
 ## [1.36.7] - 2026-11-21
 
 ### Fixed
