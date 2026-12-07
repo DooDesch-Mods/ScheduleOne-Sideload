@@ -408,11 +408,48 @@ namespace Sideload.Paint
             if (width >= Unbounded) return width;
             if (style.WhiteSpace == WhiteSpaceKind.NoWrap || style.WhiteSpace == WhiteSpaceKind.Pre) return width;
 
-            string perLine = text.Replace(' ', '\n').Replace('\t', '\n');
+            string perLine = SplitCjk(text.Replace(' ', '\n').Replace('\t', '\n'));
             float longest = _probe.GetPreferredValues(perLine, Unbounded, Unbounded).x;
 
             return longest > width ? longest : width;
         }
+
+        /// <summary>
+        /// Puts every CJK character on a line of its own for the longest-word measurement.
+        ///
+        /// Japanese and Chinese write a sentence without spaces, and a browser breaks it between any two characters.
+        /// TMP's word wrapping does the same for the CJK ranges, so the only thing that has to learn it is the
+        /// measurement above: without this split a whole sentence counts as one word, the line is widened to that
+        /// sentence and the text runs past the box instead of wrapping.
+        /// </summary>
+        private static string SplitCjk(string text)
+        {
+            int i = 0;
+            while (i < text.Length && !IsCjk(text[i])) i++;
+            if (i == text.Length) return text;
+
+            var sb = new System.Text.StringBuilder(text.Length * 2);
+            sb.Append(text, 0, i);
+            for (; i < text.Length; i++)
+            {
+                char c = text[i];
+                if (IsCjk(c))
+                {
+                    sb.Append('\n').Append(c).Append('\n');
+                }
+                else
+                {
+                    sb.Append(c);
+                }
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>The ranges TMP's word wrapping treats as a break point between any two characters.</summary>
+        private static bool IsCjk(char c) =>
+            (c >= 'ᄀ' && c <= 'ᇿ') || (c >= '⺀' && c <= '鿿') || (c >= 'ꥠ' && c <= '꥿')
+            || (c >= '가' && c <= '퟿') || (c >= '豈' && c <= '﫿') || (c >= '︰' && c <= '﹏')
+            || (c >= '＀' && c <= '￯');
 
         /// <summary>
         /// How far below the top of the text box the FIRST baseline sits - the one number `align-items: baseline`
