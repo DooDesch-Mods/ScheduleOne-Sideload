@@ -326,6 +326,11 @@
            Text="[Sideload] expected AngleSharp, Jint and Esprima among the resolved package assets, found @(SideloadEmbeddedLib->Count()): @(SideloadEmbeddedLib->'%(Filename)', ', ')" />
   </Target>
 
+  <!-- Shared L10n (linked source, internal class). Sideload uses it for the player's language only: pages read it as
+       navigator.language and translate with their own Localization/<code>.json. After the Compile Remove of
+       Workspace/** above, because CI checks the Workspace out inside this folder. -->
+  <Import Project="$(WorkspaceLibPath)/../build/L10n.props" />
+
   <!--
     NOTE: there is intentionally NO reference to Sideload.Api here. The modder shim is fully decoupled from the host:
     it locates Sideload.Bridge.SideloadBridge by reflection and everything crosses as BCL types, so the two
