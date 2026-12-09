@@ -36,10 +36,15 @@ def main():
 
     ok = True
     text = open(os.path.join(a.root, "MelonLoader", "Latest.log"), encoding="utf-8", errors="replace").read()
-    m = re.search(r"preloaded Jint (\S+)", text)
-    ok &= result(bool(m) and m.group(1).startswith("4.18."), "embedded Jint is 4.18.x", m.group(1) if m else "no preload line")
-    m = re.search(r"preloaded Acornima (\S+)", text)
-    ok &= result(bool(m) and m.group(1).startswith("1.9."), "embedded Acornima is 1.9.x", m.group(1) if m else "no preload line")
+    # The preload names the version it loaded, or the one an earlier bind already resolved (the resolver is on from
+    # the moment MelonLoader creates the melon, so a type scan before Sideload's init can load them first).
+    def loaded_version(name):
+        m = re.search(r"(?:preloaded|resolved) %s (\d\S*)|%s (\d\S*) was already resolved" % (name, name), text)
+        return (m.group(1) or m.group(2)) if m else None
+    v = loaded_version("Jint")
+    ok &= result(bool(v) and v.startswith("4.18."), "embedded Jint is 4.18.x", v or "no load line")
+    v = loaded_version("Acornima")
+    ok &= result(bool(v) and v.startswith("1.9."), "embedded Acornima is 1.9.x", v or "no load line")
     ok &= result("Esprima" not in "\n".join(l for l in text.splitlines() if "[Sideload]" in l),
                  "no Esprima mention in the Sideload log")
 

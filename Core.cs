@@ -290,7 +290,7 @@ namespace Sideload
                 return null;
             }
             _resolved[simple] = loaded;
-            Log.Msg($"resolved {simple} {source} (requested by {args.RequestingAssembly?.GetName().Name ?? "the runtime"})");
+            Log.Msg($"resolved {simple} {loaded.GetName().Version} {source} (requested by {args.RequestingAssembly?.GetName().Name ?? "the runtime"})");
             return loaded;
         }
 
