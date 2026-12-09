@@ -4,13 +4,13 @@ using MelonLoader.Utils;
 
 [assembly: MelonInfo(typeof(Sideload.Core), "Sideload", DooDesch.ModVersion.Current, "DooDesch", "https://github.com/DooDesch-Mods/ScheduleOne-Sideload")]
 [assembly: MelonGame("TVGS", "Schedule I")]
-// AngleSharp, Jint and Esprima are referenced by this assembly and shipped INSIDE it as embedded resources
+// AngleSharp, Jint and Acornima are referenced by this assembly and shipped INSIDE it as embedded resources
 // (Sideload.csproj, EmbedRuntimeDependencies), so nothing of them lies on disk for MelonLoader to find.
 // Its DependencyGraph walks the reference list before any melon runs, well before the resolver below is
 // registered, and reported all three as missing on every clean install - a warning naming three files a
 // player has no way to obtain. Declaring them optional is what that warning itself asks for; it changes
 // nothing else, the graph uses the list for the missing-dependency report only.
-[assembly: MelonOptionalDependencies("AngleSharp", "Jint", "Esprima")]
+[assembly: MelonOptionalDependencies("AngleSharp", "Jint", "Acornima")]
 
 namespace Sideload
 {
@@ -48,14 +48,14 @@ namespace Sideload
             // ships next to the mod. AngleSharp asks for a newer version of it than the framework has; the resolve
             // hook below answers that bind with the framework copy (ResolveFrameworkCodePages).
             // The hook goes on FIRST, and it is not optional. Eager loading alone gets each assembly into the
-            // process but does not make it findable BY NAME from another one: Jint resolves Esprima in its own
+            // process but does not make it findable BY NAME from another one: Jint resolves Acornima in its own
             // constructor, and an assembly that came from a byte array is not in the set that bind probes. Measured
-            // outside the game: without this, every Jint.Engine() throws FileNotFoundException for Esprima - which is
+            // outside the game: without this, every Jint.Engine() throws FileNotFoundException for its parser - which is
             // every app's JavaScript, on every machine.
             AppDomain.CurrentDomain.AssemblyResolve += ResolveRuntimeDependency;
 
             PreloadRuntimeDependency("AngleSharp.dll");
-            PreloadRuntimeDependency("Esprima.dll");
+            PreloadRuntimeDependency("Acornima.dll");
             PreloadRuntimeDependency("Jint.dll");
 
             // The parser warm-up used to run right here, inside MelonLoader's mod initialisation. It now waits for
@@ -214,10 +214,10 @@ namespace Sideload
         /// </summary>
         /// <summary>The three assemblies this mod carries, by simple name. Everything else that fails to bind in this
         /// process is somebody else's business - the resolve hook must stay silent for it.</summary>
-        private static readonly string[] RuntimeDependencies = { "AngleSharp", "Esprima", "Jint" };
+        private static readonly string[] RuntimeDependencies = { "AngleSharp", "Acornima", "Jint" };
 
         /// <summary>What the preload actually got hold of, so a later bind is answered with the SAME assembly rather
-        /// than a second copy of it (two copies of Esprima means Jint's types stop matching its own).</summary>
+        /// than a second copy of it (two copies of Acornima means Jint's types stop matching its own).</summary>
         private static readonly Dictionary<string, Assembly> _resolved =
             new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
 

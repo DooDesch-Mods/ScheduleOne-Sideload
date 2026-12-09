@@ -102,7 +102,7 @@ namespace Sideload.Script
                 options.LimitRecursion(256);
                 options.Strict = false;
 
-                // Everything the engine can do, on. Measured against this build rather than assumed: Jint 3.1.5
+                // Everything the engine can do, on. Measured against this build rather than assumed: Jint 4
                 // already covers ES2015 through ES2024 out of the box - classes with private fields, async/await,
                 // optional chaining, logical assignment, toSorted, Object.groupBy - and generators plus the iterator
                 // protocol are the only parts behind this flag. An app author should not have to write 2010
@@ -317,8 +317,8 @@ namespace Sideload.Script
         /// Static, and deliberately: two apps running the same framework should parse it once between them.
         /// A prepared script carries no engine state, so sharing one across engines is safe.
         /// </summary>
-        private static readonly Dictionary<string, Prepared<Esprima.Ast.Script>> _prepared =
-            new Dictionary<string, Prepared<Esprima.Ast.Script>>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, Prepared<Acornima.Ast.Script>> _prepared =
+            new Dictionary<string, Prepared<Acornima.Ast.Script>>(StringComparer.Ordinal);
 
         /// <summary>Above this the cache is not worth the memory - a small inline script parses in microseconds
         /// and there are many of them, while the one that costs is always a bundle.</summary>
@@ -327,8 +327,6 @@ namespace Sideload.Script
         internal void Run(string source, string fileName)
         {
             if (string.IsNullOrWhiteSpace(source)) return;
-
-            WarnAboutAwaitedFetch(source, fileName);
 
             try
             {
@@ -339,7 +337,7 @@ namespace Sideload.Script
                 {
                     if (source.Length >= PrepareFrom)
                     {
-                        if (!_prepared.TryGetValue(source, out Prepared<Esprima.Ast.Script> script))
+                        if (!_prepared.TryGetValue(source, out Prepared<Acornima.Ast.Script> script))
                             _prepared[source] = script = Engine.PrepareScript(source, fileName);
 
                         Engine.Execute(script);
@@ -362,27 +360,6 @@ namespace Sideload.Script
             }
         }
 
-        /// <summary>
-        /// Shout about `await fetch(...)` before it runs, because the failure it produces is the worst kind: the game
-        /// stops responding with nothing in the log.
-        ///
-        /// Jint 3.1.5 implements `await` as a blocking wait on the promise's wait handle, on the calling thread - the
-        /// same main thread that would settle a fetch a frame later. Nothing can interrupt it: it is a wait handle,
-        /// not a statement loop, so neither the time budget nor the statement cap ever fires.
-        ///
-        /// The check is deliberately coarse. A false warning costs a log line; a missed one costs the player their
-        /// session.
-        /// </summary>
-        private static void WarnAboutAwaitedFetch(string source, string fileName)
-        {
-            if (source.IndexOf("fetch(", StringComparison.Ordinal) < 0) return;
-            if (!System.Text.RegularExpressions.Regex.IsMatch(source, @"\bawait\b")) return;
-
-            Model.Platform.Warning(
-                $"[Sideload] {fileName} uses both `await` and `fetch(`. Awaiting a PENDING promise freezes the game " +
-                "on this engine - it blocks the main thread that would settle it. Use `fetch(url).then(res => ...)` " +
-                "instead. Awaiting an already-settled promise, such as `res.text()`, is safe.");
-        }
 
         /// <summary>
         /// Evaluate a snippet and hand back what it produced, rendered as text. Separate from <see cref="Run"/>
@@ -780,8 +757,8 @@ namespace Sideload.Script
 
             BindWindow();
 
-            // A rejection nobody in the chain took would otherwise disappear - Jint has no unhandled-rejection hook,
-            // and a page that forgot a `.catch` would look like a page whose fetch never came back.
+            // A rejection nobody in the chain took would otherwise disappear, and a page that forgot a `.catch` would
+            // look like a page whose fetch never came back.
             _promises = new Promises(Engine, message => Fault("unhandled promise rejection: " + message));
             _fetch = new FetchApi(Engine, _appId, _promises, line => Fault(line));
             _fetch.Install();
@@ -903,9 +880,9 @@ namespace Sideload.Script
         private static string Describe(Exception e)
         {
             if (e is JavaScriptException js)
-                return $"{js.Message} ({js.Location.Source}:{js.Location.Start.Line}:{js.Location.Start.Column})";
+                return $"{js.Message} ({js.Location.SourceFile}:{js.Location.Start.Line}:{js.Location.Start.Column})";
 
-            if (e is Esprima.ParserException parse)
+            if (e is Acornima.ParseErrorException parse)
                 return $"syntax error: {parse.Message}";
 
             return e.ToString();

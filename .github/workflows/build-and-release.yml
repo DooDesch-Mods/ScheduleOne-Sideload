@@ -19,7 +19,7 @@ name: Build and Release on Tag
 #   - Repo/org variable NEXUS_FILE_GROUP_ID = the Nexus mod's file group id (the Nexus upload job is skipped
 #     until this is set, so GitHub + Thunderstore releases work immediately).
 #   - thunderstore/icon.png must be exactly 256x256 (Thunderstore requirement).
-#   - AngleSharp and Jint (with its transitive Esprima) are NuGet PackageReferences restored by `dotnet build`
+#   - AngleSharp and Jint (with its parser Acornima) are NuGet PackageReferences restored by `dotnet build`
 #     and embedded INTO Sideload.dll by the EmbedRuntimeDependencies target in Sideload.csproj. Nothing ships to
 #     UserLibs any more; every package here is a single DLL. System.Text.Encoding.CodePages is referenced but
 #     deliberately neither shipped nor embedded - it is part of Microsoft.NETCore.App 6.0, the framework
@@ -246,13 +246,13 @@ jobs:
         run: |
           mkdir -p release
           cp bin/Release/net6.0/Sideload.dll release/
-          # AngleSharp, Jint and Esprima travel INSIDE Sideload.dll (Sideload.csproj, EmbedRuntimeDependencies).
+          # AngleSharp, Jint and Acornima travel INSIDE Sideload.dll (Sideload.csproj, EmbedRuntimeDependencies).
           # The package is one file; nothing goes to UserLibs any more.
           #
           # The MSBuild target already fails the build if a package asset went missing, but the thing that actually
           # reaches players is this DLL, so it is checked here too: a Sideload without these resources installs
           # cleanly and then cannot build a single page.
-          for lib in AngleSharp Jint Esprima; do
+          for lib in AngleSharp Jint Acornima; do
             if ! grep -aq "Sideload.Libs.$lib.dll" release/Sideload.dll; then
               echo "Sideload.dll does not carry the embedded $lib - the package would not render anything. Failing the build."
               exit 1
@@ -381,7 +381,7 @@ jobs:
             ${{ needs.build.outputs.notes }}
 
             Installing by hand: put `Sideload.dll` into `Mods/`. That is the whole install - AngleSharp, Jint and
-            Esprima are inside it now, so there is nothing to place in `UserLibs/` any more. Old copies there do no
+            Acornima are inside it now, so there is nothing to place in `UserLibs/` any more. Old copies there do no
             harm and are still used if present; delete them whenever you like.
 
             ${{ needs.build.outputs.mlvscan_badges }}

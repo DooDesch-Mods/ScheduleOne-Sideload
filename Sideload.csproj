@@ -282,10 +282,13 @@
        has to be watched rather than assumed. -->
   <ItemGroup>
     <PackageReference Include="AngleSharp" Version="1.11.1" />
-    <!-- Jint 3.x (BSD-2, pure managed, Esprima as its parser) runs the app's JavaScript. Pinned to the 3 line because
-         4.x targets net8.0 and MelonLoader hosts .NET 6; its netstandard2.0 asset would load but is not worth the
-         risk for a scripting engine that has to be reliable. Esprima.dll comes along as its transitive dependency. -->
-    <PackageReference Include="Jint" Version="3.1.5" />
+    <!-- Jint 4 (BSD-2, pure managed) runs the app's JavaScript, with Acornima (BSD-3) as its parser. Jint 4 has no
+         net6.0 asset; MelonLoader's net6.0 build picks its netstandard2.1 asset, which depends only on Acornima.
+         Acornima's netstandard2.1 asset depends only on System.Runtime.CompilerServices.Unsafe 6.0, which
+         Microsoft.NETCore.App 6.0 already carries. Acornima is pinned explicitly so the embedded copy is the newest
+         patch rather than the minimum Jint asks for. -->
+    <PackageReference Include="Jint" Version="4.18.2" />
+    <PackageReference Include="Acornima" Version="1.9.3" />
     <!-- AngleSharp resolves text encodings through this at parse time. AngleSharp 1.11 ships no net6.0 asset, so its
          netstandard2.0 build is used, and that one asks for the 8.0.0 package. The 8.0.0 assembly refuses to load in
          MelonLoader's .NET 6 runtime (even the RID-specific Windows build, even via an explicit Assembly.LoadFrom), so
@@ -296,7 +299,7 @@
   </ItemGroup>
 
   <!--
-    Embed AngleSharp, Jint and Esprima into Sideload.dll.
+    Embed AngleSharp, Jint and Acornima into Sideload.dll.
 
     Taken from the RESOLVED package assets rather than named by path, so a version bump above changes exactly one
     place and the embedded copy can never drift from the one the compiler built against.
@@ -314,7 +317,7 @@
   <Target Name="EmbedRuntimeDependencies" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolvePackageAssets">
     <ItemGroup>
       <SideloadEmbeddedLib Include="@(RuntimeCopyLocalItems)"
-                           Condition="'%(Extension)' == '.dll' AND ('%(Filename)' == 'AngleSharp' OR '%(Filename)' == 'Jint' OR '%(Filename)' == 'Esprima')" />
+                           Condition="'%(Extension)' == '.dll' AND ('%(Filename)' == 'AngleSharp' OR '%(Filename)' == 'Jint' OR '%(Filename)' == 'Acornima')" />
       <EmbeddedResource Include="@(SideloadEmbeddedLib)">
         <LogicalName>Sideload.Libs.%(Filename).dll</LogicalName>
         <Visible>false</Visible>
@@ -324,7 +327,7 @@
     <!-- Fail the build rather than ship a Sideload that cannot render anything. A package layout change upstream
          would otherwise be silent here and only surface as "no app will render" on a player's machine. -->
     <Error Condition="'@(SideloadEmbeddedLib->Count())' != '3'"
-           Text="[Sideload] expected AngleSharp, Jint and Esprima among the resolved package assets, found @(SideloadEmbeddedLib->Count()): @(SideloadEmbeddedLib->'%(Filename)', ', ')" />
+           Text="[Sideload] expected AngleSharp, Jint and Acornima among the resolved package assets, found @(SideloadEmbeddedLib->Count()): @(SideloadEmbeddedLib->'%(Filename)', ', ')" />
   </Target>
 
   <!-- Shared L10n (linked source, internal class). Sideload uses it for the player's language only: pages read it as

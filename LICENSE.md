@@ -97,7 +97,7 @@ free right to use, change and publish it as part of the Software, under this lic
 Libraries and assets by other authors that come with the Software keep their own licenses. This
 license does not cover them.
 
-Sideload bundles AngleSharp (MIT License) and Jint with Esprima (BSD 2-Clause License).
+Sideload bundles AngleSharp (MIT License), Jint (BSD 2-Clause License) and Acornima (BSD 3-Clause License).
 
 ## Permission
 
