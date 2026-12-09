@@ -4,13 +4,13 @@ using MelonLoader.Utils;
 
 [assembly: MelonInfo(typeof(Sideload.Core), "Sideload", DooDesch.ModVersion.Current, "DooDesch", "https://github.com/DooDesch-Mods/ScheduleOne-Sideload")]
 [assembly: MelonGame("TVGS", "Schedule I")]
-// AngleSharp, Jint and Esprima are referenced by this assembly and shipped INSIDE it as embedded resources
+// AngleSharp, Jint and Acornima are referenced by this assembly and shipped INSIDE it as embedded resources
 // (Sideload.csproj, EmbedRuntimeDependencies), so nothing of them lies on disk for MelonLoader to find.
 // Its DependencyGraph walks the reference list before any melon runs, well before the resolver below is
 // registered, and reported all three as missing on every clean install - a warning naming three files a
 // player has no way to obtain. Declaring them optional is what that warning itself asks for; it changes
 // nothing else, the graph uses the list for the missing-dependency report only.
-[assembly: MelonOptionalDependencies("AngleSharp", "Jint", "Esprima")]
+[assembly: MelonOptionalDependencies("AngleSharp", "Jint", "Acornima")]
 
 namespace Sideload
 {
@@ -48,14 +48,16 @@ namespace Sideload
             // ships next to the mod. AngleSharp asks for a newer version of it than the framework has; the resolve
             // hook below answers that bind with the framework copy (ResolveFrameworkCodePages).
             // The hook goes on FIRST, and it is not optional. Eager loading alone gets each assembly into the
-            // process but does not make it findable BY NAME from another one: Jint resolves Esprima in its own
+            // process but does not make it findable BY NAME from another one: Jint resolves Acornima in its own
             // constructor, and an assembly that came from a byte array is not in the set that bind probes. Measured
-            // outside the game: without this, every Jint.Engine() throws FileNotFoundException for Esprima - which is
+            // outside the game: without this, every Jint.Engine() throws FileNotFoundException for its parser - which is
             // every app's JavaScript, on every machine.
             AppDomain.CurrentDomain.AssemblyResolve += ResolveRuntimeDependency;
 
+            HandleStaleLibraries(FindStaleLibraries());
+
             PreloadRuntimeDependency("AngleSharp.dll");
-            PreloadRuntimeDependency("Esprima.dll");
+            PreloadRuntimeDependency("Acornima.dll");
             PreloadRuntimeDependency("Jint.dll");
 
             // The parser warm-up used to run right here, inside MelonLoader's mod initialisation. It now waits for
@@ -214,10 +216,10 @@ namespace Sideload
         /// </summary>
         /// <summary>The three assemblies this mod carries, by simple name. Everything else that fails to bind in this
         /// process is somebody else's business - the resolve hook must stay silent for it.</summary>
-        private static readonly string[] RuntimeDependencies = { "AngleSharp", "Esprima", "Jint" };
+        private static readonly string[] RuntimeDependencies = { "AngleSharp", "Acornima", "Jint" };
 
         /// <summary>What the preload actually got hold of, so a later bind is answered with the SAME assembly rather
-        /// than a second copy of it (two copies of Esprima means Jint's types stop matching its own).</summary>
+        /// than a second copy of it (two copies of Acornima means Jint's types stop matching its own).</summary>
         private static readonly Dictionary<string, Assembly> _resolved =
             new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
 
@@ -284,6 +286,8 @@ namespace Sideload
                     else path = null;
                 }
 
+                if (path != null && !DiskCopyFits(path, fileName)) path = null;
+
                 Assembly loaded = path != null ? Assembly.LoadFrom(path) : LoadEmbeddedAssembly(fileName);
                 if (loaded == null)
                 {
@@ -299,6 +303,37 @@ namespace Sideload
             {
                 Log.Warning($"preloading {fileName} failed: {e.Message}");
             }
+        }
+
+        /// <summary>
+        /// Whether a copy on disk can stand in for the embedded one: same major version as the one this assembly was
+        /// compiled against, and not older. Sideload 1.10 and older put Jint 3 and AngleSharp 1.1 into UserLibs, and
+        /// those files are still there on many installs; loading them would hand a Jint 4 caller a Jint 3 engine.
+        /// </summary>
+        private static bool DiskCopyFits(string path, string fileName)
+        {
+            string simple = Path.GetFileNameWithoutExtension(fileName);
+            AssemblyName wanted = Array.Find(typeof(Core).Assembly.GetReferencedAssemblies(),
+                                             r => string.Equals(r.Name, simple, StringComparison.OrdinalIgnoreCase));
+            if (wanted?.Version == null)
+            {
+                Log.Warning($"{simple} is not among Sideload's references; the copy at {path} is used unchecked.");
+                return true;
+            }
+
+            Version found;
+            try { found = AssemblyName.GetAssemblyName(path).Version; }
+            catch (Exception e)
+            {
+                Log.Warning($"ignoring {path}: its version cannot be read ({e.Message}). Using the embedded {simple} {wanted.Version}.");
+                return false;
+            }
+
+            if (found != null && found.Major == wanted.Version.Major && found >= wanted.Version) return true;
+
+            Log.Warning($"ignoring {simple} {found} at {path}: Sideload needs {wanted.Version.Major}.x, at least {wanted.Version}. " +
+                        $"Using the embedded copy. The file is left over from an older Sideload and can be deleted.");
+            return false;
         }
 
         /// <summary>
@@ -329,7 +364,83 @@ namespace Sideload
                 Log.Warning($"embedded dependency '{resource}' is truncated ({read} of {image.Length} bytes).");
                 return null;
             }
+
             return Assembly.Load(image);
+        }
+
+        /// <summary>
+        /// Finds copies of our libraries that something loaded into the process before Sideload ran, at a version
+        /// other than ours. MelonLoader loads every DLL in UserLibs before any mod, and Sideload 1.10 and older put
+        /// Jint 3, Esprima and AngleSharp 1.1 there. The runtime then binds Sideload's own references to those copies
+        /// before a line of Sideload runs, so nothing in this process can repair it: every page with a script fails
+        /// with a TypeLoadException. Only a start without those files helps.
+        /// </summary>
+        private static List<(string Name, Version Version, string Path)> FindStaleLibraries()
+        {
+            var stale = new List<(string, Version, string)>();
+            AssemblyName[] references = typeof(Core).Assembly.GetReferencedAssemblies();
+            foreach (Assembly loaded in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                AssemblyName name = loaded.GetName();
+                bool ours = Array.IndexOf(RuntimeDependencies, name.Name) >= 0;
+                if (!ours && name.Name != "Esprima") continue;
+
+                AssemblyName wanted = Array.Find(references, r => r.Name == name.Name);
+                if (wanted != null && name.Version == wanted.Version) continue;
+
+                string path;
+                try { path = loaded.Location; }
+                catch (Exception e) { path = ""; Log.Warning($"location of {name.Name} {name.Version} unreadable: {e.Message}"); }
+                stale.Add((name.Name, name.Version, path));
+            }
+            return stale;
+        }
+
+        /// <summary>
+        /// Moves the stale copies that sit in UserLibs out of the way, into UserLibs/_sideload-old, so the next start
+        /// loads the embedded libraries. Nothing is deleted. Copies anywhere else belong to someone else and are only
+        /// named in the log.
+        /// </summary>
+        private static void HandleStaleLibraries(List<(string Name, Version Version, string Path)> stale)
+        {
+            if (stale.Count == 0) return;
+
+            string userLibs = Path.GetFullPath(MelonEnvironment.UserLibsDirectory);
+            string target = Path.Combine(userLibs, "_sideload-old");
+            var moved = new List<string>();
+            var foreign = new List<string>();
+            foreach (var (name, version, path) in stale)
+            {
+                bool inUserLibs = !string.IsNullOrEmpty(path)
+                                  && string.Equals(Path.GetDirectoryName(Path.GetFullPath(path)), userLibs, StringComparison.OrdinalIgnoreCase);
+                if (!inUserLibs)
+                {
+                    foreign.Add($"{name} {version} ({(string.IsNullOrEmpty(path) ? "loaded from memory" : path)})");
+                    continue;
+                }
+
+                try
+                {
+                    Directory.CreateDirectory(target);
+                    string destination = Path.Combine(target, Path.GetFileName(path));
+                    if (File.Exists(destination)) File.Delete(destination);
+                    File.Move(path, destination);
+                    moved.Add($"{name} {version}");
+                    Log.Msg($"moved the leftover {path} to {destination}.");
+                }
+                catch (Exception e)
+                {
+                    foreign.Add($"{name} {version} ({path}, could not be moved: {e.Message})");
+                }
+            }
+
+            if (moved.Count > 0)
+                Log.Error($"old copies of {string.Join(", ", moved)} from Sideload 1.10 or earlier were loaded from UserLibs " +
+                          $"before Sideload, so app scripts cannot run in this session. They are now in {target}. " +
+                          "Restart the game once and apps work again.");
+            if (foreign.Count > 0)
+                Log.Error($"other versions of Sideload's libraries were loaded before Sideload: {string.Join("; ", foreign)}. " +
+                          "App scripts cannot run while they are present. Remove them, or the mod that ships them, and restart.");
         }
     }
 }

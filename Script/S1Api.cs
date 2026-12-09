@@ -37,7 +37,7 @@ namespace Sideload.Script
         /// whether or not S1API is installed; null in a build without it, and then pages get the curated areas only.</summary>
         internal static string Surface;
 
-        private static Prepared<Esprima.Ast.Script>? _prepared;
+        private static Prepared<Acornima.Ast.Script>? _prepared;
 
         /// <summary>Define <c>s1api</c> on a fresh engine. Called right after <c>s1</c> itself.</summary>
         internal static void Install(Engine engine)

@@ -78,7 +78,7 @@ automatically. Find it on the [Thunderstore page](https://thunderstore.io/c/sche
 1. Install **MelonLoader 0.7.3** for Schedule I.
 2. Drop **`Sideload.dll`** into your Schedule I `Mods/` folder.
 
-That is the whole install. AngleSharp, Jint and Esprima are inside `Sideload.dll`. Older versions shipped them
+That is the whole install. AngleSharp, Jint and Acornima are inside `Sideload.dll`. Older versions shipped them
 as loose files in `UserLibs/`; if yours are still there they are used in preference to the built-in copies and
 nothing breaks, so you can delete them whenever you like.
 
@@ -560,8 +560,9 @@ Honest limits, because a browser sets different expectations:
 - **`<img>` paints a file from your bundle**, sized by CSS alone - the layout runs without Unity and cannot
   open a PNG to learn an intrinsic size, so give it a width and a height. The aspect ratio is preserved
   inside that box, and `color` tints the image, so one white glyph works on a dark bar and a light one.
-- **Never `await` a promise the host settles on a later frame.** `await fetch(...)` deadlocks the game;
-  Jint's `await` blocks the very thread that would deliver the answer. Use `.then()` / `.catch()`.
+- **`await` works as in a browser** since 1.38.0. `await fetch(...)` suspends the function and resumes it on
+  the frame the answer arrives. Older versions froze the game on it; a page that has to run on those uses
+  `.then()` / `.catch()`.
 
 ## Compatibility
 
@@ -581,7 +582,7 @@ Join the DooDesch Mods Discord: update pings, polls on what comes next, and play
 
 - **DooDesch** - mod author.
 - **[AngleSharp](https://github.com/AngleSharp/AngleSharp)** (MIT) - HTML parsing, the DOM and the selector engine.
-- **[Jint](https://github.com/sebastienros/jint)** (BSD-2) and **Esprima** - the JavaScript engine and its parser.
+- **[Jint](https://github.com/sebastienros/jint)** (BSD-2) and **[Acornima](https://github.com/adams85/acornima)** (BSD-3) - the JavaScript engine and its parser.
 
 ## License
 

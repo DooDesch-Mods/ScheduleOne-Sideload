@@ -22,7 +22,7 @@ Sideload adds no gameplay, no menu and no phone app of its own. Mods that build 
 it as a dependency and your mod manager installs it for you. It sits idle until one of those mods registers
 an app, and every developer tool inside it is off until you switch it on.
 
-Installed by hand? `Sideload.dll` goes in `Mods/`. That is all of it - AngleSharp, Jint and Esprima are inside
+Installed by hand? `Sideload.dll` goes in `Mods/`. That is all of it - AngleSharp, Jint and Acornima are inside
 that one file.
 
 ## Mod authors
@@ -68,4 +68,4 @@ Join the DooDesch Mods Discord: update pings, polls on what comes next, and play
 
 ## License
 
-DooDesch API License - build on the API, do not copy the code. See [LICENSE.md](https://github.com/DooDesch-Mods/ScheduleOne-Sideload/blob/main/LICENSE.md). Bundles AngleSharp (MIT) and Jint with Esprima (BSD-2).
+DooDesch API License - build on the API, do not copy the code. See [LICENSE.md](https://github.com/DooDesch-Mods/ScheduleOne-Sideload/blob/main/LICENSE.md). Bundles AngleSharp (MIT), Jint (BSD-2) and Acornima (BSD-3).
