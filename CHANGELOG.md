@@ -5,6 +5,23 @@ All notable changes to Sideload are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [1.38.0] - 2026-12-09
+
+### Changed
+
+- JavaScript runs on Jint 4.18.2 with the Acornima 1.9.3 parser (was Jint 3.1.5 with Esprima). Pages need no change.
+- Old `Jint.dll`, `Esprima.dll` and `AngleSharp.dll` from Sideload 1.10 or older in `UserLibs` move to
+  `UserLibs/_sideload-old`. Restart the game once after that.
+
+### Fixed
+
+- `await fetch(...)` and any `await` on a pending promise now resume on a later frame. Before, they froze the game.
+- A rejection caught by `try`/`catch` around an `await` is no longer logged as `unhandled promise rejection`.
+
+### Removed
+
+- The load-time warning about `await` together with `fetch(` is gone, since the pattern now works.
+
 ## [1.37.1] - 2026-12-09
 
 ### Changed
