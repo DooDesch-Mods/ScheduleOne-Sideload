@@ -5,6 +5,13 @@ All notable changes to Sideload are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [1.38.1] - 2026-12-09
+
+### Fixed
+
+- No `ReflectionTypeLoadException` warning for Sideload in the log when another mod calls `AccessTools.AllTypes()`
+  before Sideload's `OnInitializeMelon`.
+
 ## [1.38.0] - 2026-12-09
 
 ### Changed
