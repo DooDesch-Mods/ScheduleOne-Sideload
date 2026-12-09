@@ -281,17 +281,18 @@
        hardened (DebugType=none, stripped assembly identity - Workspace/build/Hardening.props), and a Nexus upload
        has to be watched rather than assumed. -->
   <ItemGroup>
-    <PackageReference Include="AngleSharp" Version="1.1.2" />
+    <PackageReference Include="AngleSharp" Version="1.11.1" />
     <!-- Jint 3.x (BSD-2, pure managed, Esprima as its parser) runs the app's JavaScript. Pinned to the 3 line because
          4.x targets net8.0 and MelonLoader hosts .NET 6; its netstandard2.0 asset would load but is not worth the
          risk for a scripting engine that has to be reliable. Esprima.dll comes along as its transitive dependency. -->
     <PackageReference Include="Jint" Version="3.1.5" />
-    <!-- AngleSharp resolves text encodings through this at parse time. Pinned to 6.0.0 to match MelonLoader's .NET 6
-         runtime: the 8.0.0 assembly refuses to load there, even the RID-specific Windows build and even via an
-         explicit Assembly.LoadFrom. It is NOT copied to the output and is NOT shipped - Microsoft.NETCore.App 6.0
-         already carries it, so the SDK resolves the conflict in favour of the shared framework that MelonLoader
-         hosts. The reference stays so the compile-time and runtime versions cannot drift apart. -->
-    <PackageReference Include="System.Text.Encoding.CodePages" Version="6.0.0" />
+    <!-- AngleSharp resolves text encodings through this at parse time. AngleSharp 1.11 ships no net6.0 asset, so its
+         netstandard2.0 build is used, and that one asks for the 8.0.0 package. The 8.0.0 assembly refuses to load in
+         MelonLoader's .NET 6 runtime (even the RID-specific Windows build, even via an explicit Assembly.LoadFrom), so
+         it is compile-time only: ExcludeAssets=runtime keeps it out of the output and out of the package.
+         At runtime the bind for 8.0.0.0 misses the 6.0 copy in Microsoft.NETCore.App, and
+         Core.ResolveRuntimeDependency answers it with that framework copy. -->
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="8.0.0" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <!--
