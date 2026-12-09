@@ -23,6 +23,30 @@ namespace Sideload
     {
         internal static MelonLogger.Instance Log;
 
+        /// <summary>
+        /// Puts the resolve hook on as soon as MelonLoader creates this melon. It creates every melon before it calls
+        /// the first OnInitializeMelon, so the hook is in place before any other mod's init code runs. Waiting for our
+        /// own OnInitializeMelon was too late: a mod that initialises earlier and walks every loaded assembly's types
+        /// (HarmonyLib's AccessTools.AllTypes) made the runtime bind Sideload's references to AngleSharp and Jint, which
+        /// are not on disk, and Harmony logged a ReflectionTypeLoadException for Sideload.
+        /// </summary>
+        static Core() => InstallResolveHook();
+
+        private static int _hookInstalled;
+
+        /// <summary>Registers ResolveRuntimeDependency once per process, from whichever of the static constructor,
+        /// the module initializer or OnInitializeMelon gets here first.</summary>
+        internal static void InstallResolveHook()
+        {
+            if (Interlocked.Exchange(ref _hookInstalled, 1) != 0) return;
+
+            // LoggerInstance does not exist before OnInitializeMelon; a bind answered before then still has to be
+            // logged, so an own instance under the same name stands in until OnInitializeMelon replaces it.
+            Log ??= new MelonLogger.Instance("Sideload");
+            AppDomain.CurrentDomain.AssemblyResolve += ResolveRuntimeDependency;
+            Log.Msg("runtime dependency resolver registered.");
+        }
+
         public override void OnInitializeMelon()
         {
             Log = LoggerInstance;
@@ -52,7 +76,8 @@ namespace Sideload
             // constructor, and an assembly that came from a byte array is not in the set that bind probes. Measured
             // outside the game: without this, every Jint.Engine() throws FileNotFoundException for its parser - which is
             // every app's JavaScript, on every machine.
-            AppDomain.CurrentDomain.AssemblyResolve += ResolveRuntimeDependency;
+            // Normally already registered by the static constructor; this call is the fallback and does nothing twice.
+            InstallResolveHook();
 
             HandleStaleLibraries(FindStaleLibraries());
 
@@ -231,8 +256,19 @@ namespace Sideload
         {
             string simple;
             try { simple = new AssemblyName(args.Name).Name; }
-            catch { return null; }
+            catch (Exception e)
+            {
+                Log?.Warning($"assembly resolve: unreadable name '{args.Name}', not answered: {e.Message}");
+                return null;
+            }
 
+            // Binds can arrive from any thread once the hook is on before init (another mod's type scan), and the
+            // preload below reads the same table.
+            lock (_resolved) return ResolveLocked(simple, args);
+        }
+
+        private static Assembly ResolveLocked(string simple, ResolveEventArgs args)
+        {
             if (_resolved.TryGetValue(simple, out Assembly already)) return already;
 
             // AngleSharp's netstandard2.0 build is compiled against System.Text.Encoding.CodePages 8.0.0.0, and the
@@ -245,11 +281,36 @@ namespace Sideload
 
             if (Array.IndexOf(RuntimeDependencies, simple) < 0) return null;
 
-            Assembly loaded = LoadEmbeddedAssembly(simple + ".dll");
-            if (loaded == null) return null;
+            // Same source choice as the preload, so a bind that arrives before it (another mod scanning types before
+            // Sideload's init) gets the copy the preload would have picked, and the preload then reuses it.
+            Assembly loaded = LoadRuntimeDependency(simple + ".dll", out string source);
+            if (loaded == null)
+            {
+                Log.Error($"could not resolve {simple} for {args.RequestingAssembly?.GetName().Name ?? "the runtime"}: neither on disk nor embedded.");
+                return null;
+            }
             _resolved[simple] = loaded;
-            Log.Msg($"resolved {simple} from the embedded copy (requested by {args.RequestingAssembly?.GetName().Name ?? "the runtime"})");
+            Log.Msg($"resolved {simple} {loaded.GetName().Version} {source} (requested by {args.RequestingAssembly?.GetName().Name ?? "the runtime"})");
             return loaded;
+        }
+
+        /// <summary>Loads one dependency from disk when a fitting copy is there (UserLibs, then beside Sideload.dll),
+        /// otherwise from the embedded image. Callers hold the lock on _resolved.</summary>
+        private static Assembly LoadRuntimeDependency(string fileName, out string source)
+        {
+            string path = Path.Combine(MelonEnvironment.UserLibsDirectory, fileName);
+            if (!File.Exists(path))
+            {
+                string beside = Path.Combine(
+                    Path.GetDirectoryName(typeof(Core).Assembly.Location) ?? MelonEnvironment.ModsDirectory,
+                    fileName);
+                path = File.Exists(beside) ? beside : null;
+            }
+
+            if (path != null && !DiskCopyFits(path, fileName)) path = null;
+
+            source = path != null ? "from disk (" + path + ")" : "(embedded)";
+            return path != null ? Assembly.LoadFrom(path) : LoadEmbeddedAssembly(fileName);
         }
 
         private const string CodePages = "System.Text.Encoding.CodePages";
@@ -276,28 +337,28 @@ namespace Sideload
         {
             try
             {
-                string path = Path.Combine(MelonEnvironment.UserLibsDirectory, fileName);
-                if (!File.Exists(path))
+                lock (_resolved)
                 {
-                    string beside = Path.Combine(
-                        Path.GetDirectoryName(typeof(Core).Assembly.Location) ?? MelonEnvironment.ModsDirectory,
-                        fileName);
-                    if (File.Exists(beside)) path = beside;
-                    else path = null;
+                    string simple = Path.GetFileNameWithoutExtension(fileName);
+                    if (_resolved.TryGetValue(simple, out Assembly early))
+                    {
+                        // Something bound it before this init ran; loading it again would make a second copy whose
+                        // types do not match the first.
+                        Log.Msg($"{simple} {early.GetName().Version} was already resolved before init, keeping that copy.");
+                        return;
+                    }
+
+                    Assembly loaded = LoadRuntimeDependency(fileName, out string source);
+                    if (loaded == null)
+                    {
+                        Log.Error($"runtime dependency {fileName} is neither on disk nor embedded - no app will render.");
+                        return;
+                    }
+
+                    AssemblyName name = loaded.GetName();
+                    _resolved[name.Name] = loaded;   // the hook hands out this one, never a second copy
+                    Log.Msg($"preloaded {name.Name} {name.Version} {source}");
                 }
-
-                if (path != null && !DiskCopyFits(path, fileName)) path = null;
-
-                Assembly loaded = path != null ? Assembly.LoadFrom(path) : LoadEmbeddedAssembly(fileName);
-                if (loaded == null)
-                {
-                    Log.Error($"runtime dependency {fileName} is neither on disk nor embedded - no app will render.");
-                    return;
-                }
-
-                AssemblyName name = loaded.GetName();
-                _resolved[name.Name] = loaded;   // the hook hands out this one, never a second copy
-                Log.Msg($"preloaded {name.Name} {name.Version} {(path != null ? "from disk (" + path + ")" : "(embedded)")}");
             }
             catch (Exception e)
             {
@@ -442,5 +503,15 @@ namespace Sideload
                 Log.Error($"other versions of Sideload's libraries were loaded before Sideload: {string.Join("; ", foreign)}. " +
                           "App scripts cannot run while they are present. Remove them, or the mod that ships them, and restart.");
         }
+    }
+
+    /// <summary>Runs before any code of this assembly, whichever runs first: the Core constructor, or another mod
+    /// calling Sideload's API. Either way the resolve hook is on before Sideload's own types need AngleSharp or Jint.</summary>
+    internal static class EarlyResolve
+    {
+#pragma warning disable CA2255 // a module initializer in a library is exactly what is wanted here
+        [System.Runtime.CompilerServices.ModuleInitializer]
+#pragma warning restore CA2255
+        internal static void Run() => Core.InstallResolveHook();
     }
 }
