@@ -45,7 +45,8 @@ namespace Sideload
             // constructor, and a failure there takes the whole HTML parser down with it.
             // System.Text.Encoding.CodePages is deliberately absent from this list: it is part of
             // Microsoft.NETCore.App 6.0, which is the framework MelonLoader's runtimeconfig asks for, so it never
-            // ships next to the mod and the runtime resolves it on its own.
+            // ships next to the mod. AngleSharp asks for a newer version of it than the framework has; the resolve
+            // hook below answers that bind with the framework copy (ResolveFrameworkCodePages).
             // The hook goes on FIRST, and it is not optional. Eager loading alone gets each assembly into the
             // process but does not make it findable BY NAME from another one: Jint resolves Esprima in its own
             // constructor, and an assembly that came from a byte array is not in the set that bind probes. Measured
@@ -57,7 +58,10 @@ namespace Sideload
             PreloadRuntimeDependency("Esprima.dll");
             PreloadRuntimeDependency("Jint.dll");
 
-            WarmUp();
+            // The parser warm-up used to run right here, inside MelonLoader's mod initialisation. It now waits for
+            // the first scene (OnSceneWasLoaded): a crash report showed the runtime dying natively while it
+            // JIT-compiled AngleSharp at this point, with dozens of other mods still initialising and patching
+            // around it. Nothing needs the parsers before a scene exists, and the first page still finds them warm.
 
             // Patching at init is safe here because the only patch targets a UI method (HomeScreen.Start). The
             // crash-on-early-patch problem other mods hit comes from touching gameplay/FishNet types before the
@@ -106,6 +110,9 @@ namespace Sideload
         /// just opened an app. The documents are the smallest that still walk the whole path: an element with a
         /// stylesheet and a script that touches the DOM.
         /// </summary>
+        /// <summary>Set by the first scene load, so the warm-up runs once per session.</summary>
+        private static bool _warmedUp;
+
         private static void WarmUp()
         {
             try
@@ -172,6 +179,13 @@ namespace Sideload
         /// is gone.</summary>
         public override void OnSceneWasLoaded(int buildIndex, string sceneName)
         {
+            if (!_warmedUp)
+            {
+                _warmedUp = true;
+                Log.Msg($"warming the parsers now that scene '{sceneName}' is loaded.");
+                WarmUp();
+            }
+
             Phone.TurnPrompt.SceneChanged();
         }
 
@@ -218,6 +232,15 @@ namespace Sideload
             catch { return null; }
 
             if (_resolved.TryGetValue(simple, out Assembly already)) return already;
+
+            // AngleSharp's netstandard2.0 build is compiled against System.Text.Encoding.CodePages 8.0.0.0, and the
+            // runtime MelonLoader hosts carries 6.0.0.0 in Microsoft.NETCore.App; the 8.0 assembly does not load
+            // there (Sideload.csproj). The 6.0 copy has every member AngleSharp calls, so the failed bind is answered
+            // with it. Only for AngleSharp's own request: anybody else asking for this name is not ours to answer.
+            if (string.Equals(simple, CodePages, StringComparison.OrdinalIgnoreCase)
+                && args.RequestingAssembly?.GetName().Name == "AngleSharp")
+                return ResolveFrameworkCodePages(args.Name);
+
             if (Array.IndexOf(RuntimeDependencies, simple) < 0) return null;
 
             Assembly loaded = LoadEmbeddedAssembly(simple + ".dll");
@@ -225,6 +248,26 @@ namespace Sideload
             _resolved[simple] = loaded;
             Log.Msg($"resolved {simple} from the embedded copy (requested by {args.RequestingAssembly?.GetName().Name ?? "the runtime"})");
             return loaded;
+        }
+
+        private const string CodePages = "System.Text.Encoding.CodePages";
+
+        /// <summary>The framework's own CodePages assembly, for AngleSharp's bind to a newer version of it.</summary>
+        private static Assembly ResolveFrameworkCodePages(string requested)
+        {
+            try
+            {
+                // No version in the name: the default context answers it from Microsoft.NETCore.App.
+                Assembly framework = Assembly.Load(new AssemblyName(CodePages));
+                _resolved[CodePages] = framework;
+                Log.Msg($"resolved {requested} for AngleSharp with the framework copy {framework.GetName().Version}.");
+                return framework;
+            }
+            catch (Exception e)
+            {
+                Log.Error($"could not resolve {requested} for AngleSharp, text encodings will fail: {e.Message}");
+                return null;
+            }
         }
 
         private static void PreloadRuntimeDependency(string fileName)
