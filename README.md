@@ -16,7 +16,7 @@
 ![Status](https://img.shields.io/badge/status-working-brightgreen)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de) [![Polyfill](https://polyfill.doomods.com/badge/sideload.svg)](https://polyfill.doomods.com/mod/sideload)
 
-[![MLVScan Sideload.dll](https://mlvscan.com/attestations/att_mBczYjnlQaTbldu8-VwdLFPn/badge.svg)](https://mlvscan.com/attestations/att_mBczYjnlQaTbldu8-VwdLFPn)
+[![MLVScan Sideload.dll](https://mlvscan.com/attestations/att_BEXO9u64K9kxjJLVQsHxlshF/badge.svg)](https://mlvscan.com/attestations/att_BEXO9u64K9kxjJLVQsHxlshF)
 
 **[Reference app (WhatsDab)](https://github.com/DooDesch-Mods/ScheduleOne-WhatsDab)** · **[Documentation](https://docs.doodesch.de/mods/sideload/)** · **[Support](https://support.doodesch.de/sideload)**
 
