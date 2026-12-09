@@ -5,6 +5,14 @@ All notable changes to Sideload are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [1.37.1] - 2026-12-09
+
+### Changed
+
+- AngleSharp inside `Sideload.dll` is now 1.11.1 (was 1.1.2). Pages and scripts need no change.
+- The HTML and script engines warm up once the first scene has loaded, no longer during mod loading. Targets a
+  reported startup crash that could not be reproduced here.
+
 ## [1.37.0] - 2026-12-07
 
 ### Added
