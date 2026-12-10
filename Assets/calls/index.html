@@ -1,43 +1,81 @@
 <link rel="stylesheet" href="app.css">
 
-<div class="screen">
-  <div class="tabs">
-    <button class="tab active" id="tab-recent" data-l10n>Recent</button>
-    <button class="tab" id="tab-ringtone" data-l10n>Ringtone</button>
-  </div>
-
-  <div class="pane" id="pane-recent">
+<div class="app">
+  <div class="view" id="view-recent">
+    <div class="topbar"><div class="title" data-l10n>Recent</div></div>
     <div class="list" id="history"></div>
-    <div class="empty" id="history-empty" data-l10n>No calls yet.</div>
+    <div class="empty hidden" id="history-empty">
+      <img class="empty-icon" src="nav-recent.png">
+      <div class="empty-text" data-l10n>No calls yet.</div>
+    </div>
   </div>
 
-  <div class="pane hidden" id="pane-ringtone">
-    <div class="tones" id="tones"></div>
-    <div class="side">
-      <div class="label" data-l10n>Volume</div>
-      <div class="row volume">
+  <div class="view hidden" id="view-tone">
+    <div class="topbar"><div class="title" data-l10n>Ringtone</div></div>
+    <div class="scroll">
+      <div class="tones" id="tones"></div>
+      <div class="section" data-l10n>Sound</div>
+      <div class="setting">
+        <img class="setting-icon" src="volume.png">
         <input type="range" id="volume" min="0" max="100" step="5" value="80">
         <div class="readout" id="volume-out">80</div>
       </div>
-      <button class="toggle" id="mute"></button>
-      <div class="hint" id="mute-hint"></div>
+      <button class="setting toggle-row" id="mute">
+        <div class="setting-text">
+          <div class="setting-label" data-l10n>Silent</div>
+          <div class="setting-hint" id="mute-hint"></div>
+        </div>
+        <div class="switch" id="switch"><div class="thumb"></div></div>
+      </button>
     </div>
   </div>
 
+  <div class="view hidden" id="view-detail">
+    <div class="topbar detail-bar">
+      <button class="back" id="back"><img src="back.png"></button>
+    </div>
+    <div class="scroll">
+      <div class="detail-head">
+        <div class="avatar large" id="detail-avatar"></div>
+        <div class="detail-name" id="detail-name"></div>
+        <div class="detail-meta">
+          <img class="meta-icon" id="detail-icon" src="out-answered.png">
+          <div class="meta-text" id="detail-meta"></div>
+        </div>
+      </div>
+      <div class="transcript" id="transcript"></div>
+    </div>
+  </div>
+
+  <div class="nav" id="nav">
+    <button class="nav-item" id="nav-recent">
+      <div class="nav-mark"><img id="nav-recent-icon" src="nav-recent-on.png"></div>
+      <div class="nav-label" data-l10n>Recent</div>
+    </button>
+    <button class="nav-item" id="nav-tone">
+      <div class="nav-mark"><img id="nav-tone-icon" src="nav-tone.png"></div>
+      <div class="nav-label" data-l10n>Ringtone</div>
+    </button>
+  </div>
+
   <div class="incoming hidden" id="incoming">
-    <div class="who">
-      <div class="avatar big" id="in-avatar"></div>
-      <div class="name" id="in-name"></div>
-      <div class="sub" data-l10n>Incoming call</div>
+    <div class="in-top">
+      <div class="in-state" data-l10n>Incoming call</div>
+      <div class="in-name" id="in-name"></div>
+    </div>
+    <div class="halo">
+      <div class="ring outer" id="ring-outer"></div>
+      <div class="ring inner" id="ring-inner"></div>
+      <div class="avatar huge" id="in-avatar"></div>
     </div>
     <div class="actions">
       <div class="action">
-        <button class="round decline" id="decline"><img src="hangup.png"></button>
-        <div class="action-label" data-l10n>Decline</div>
-      </div>
-      <div class="action">
         <button class="round answer" id="answer"><img src="answer.png"></button>
         <div class="action-label" data-l10n>Answer</div>
+      </div>
+      <div class="action">
+        <button class="round decline" id="decline"><img src="hangup.png"></button>
+        <div class="action-label" data-l10n>Decline</div>
       </div>
     </div>
   </div>

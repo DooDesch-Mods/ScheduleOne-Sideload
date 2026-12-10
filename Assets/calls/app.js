@@ -1,8 +1,12 @@
-// The Calls app: the incoming-call screen, this save's call history and the ringtone settings. Everything it shows
-// comes from s1.call('calls.state') and the 'calls.changed' event; it keeps no state of its own beyond the tab.
+// The Calls app: the incoming-call screen, this save's call history with each call's transcript, and the ringtone
+// settings. Everything it shows comes from s1.call('calls.state') and the 'calls.changed' event; it keeps only the
+// view the player is on.
 
 let state = null;
-let tab = 'recent';
+let view = 'recent';      // recent, tone, detail
+let detail = -1;          // index into state.history while view is detail
+let breathe = false;
+let breatheTimer = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -13,8 +17,10 @@ function el(tag, cls, text) {
   return e;
 }
 
-function avatar(picture, name, big) {
-  const box = el('div', big ? 'avatar big' : 'avatar');
+// Fills an avatar box with the round portrait, or the caller's initial when there is none.
+function fillAvatar(box, picture, name) {
+  box.replaceChildren();
+  box.classList.toggle('has-pic', !!picture);
   if (picture) {
     const img = document.createElement('img');
     img.setAttribute('src', picture);
@@ -22,7 +28,6 @@ function avatar(picture, name, big) {
   } else {
     box.appendChild(el('div', 'initial', (name || '?').trim().charAt(0).toUpperCase()));
   }
-  return box;
 }
 
 // The game's clock is HHMM on a 24-hour day; the phone's status bar shows it as 12-hour time.
@@ -44,11 +49,28 @@ function outcomeText(outcome) {
   return t('Answered');
 }
 
-function renderTabs() {
-  $('tab-recent').classList.toggle('active', tab === 'recent');
-  $('tab-ringtone').classList.toggle('active', tab === 'ringtone');
-  $('pane-recent').classList.toggle('hidden', tab !== 'recent');
-  $('pane-ringtone').classList.toggle('hidden', tab !== 'ringtone');
+function outcomeIcon(outcome) {
+  if (outcome === 'missed') return 'out-missed.png';
+  if (outcome === 'declined') return 'out-declined.png';
+  return 'out-answered.png';
+}
+
+// ------------------------------------------------------------------ views --
+
+function show(next) {
+  view = next;
+  renderViews();
+}
+
+function renderViews() {
+  $('view-recent').classList.toggle('hidden', view !== 'recent');
+  $('view-tone').classList.toggle('hidden', view !== 'tone');
+  $('view-detail').classList.toggle('hidden', view !== 'detail');
+  $('nav').classList.toggle('hidden', view === 'detail');
+  $('nav-recent').classList.toggle('active', view === 'recent');
+  $('nav-tone').classList.toggle('active', view === 'tone');
+  $('nav-recent-icon').setAttribute('src', view === 'recent' ? 'nav-recent-on.png' : 'nav-recent.png');
+  $('nav-tone-icon').setAttribute('src', view === 'tone' ? 'nav-tone-on.png' : 'nav-tone.png');
 }
 
 function renderHistory() {
@@ -57,16 +79,44 @@ function renderHistory() {
   const entries = state.history || [];
   $('history-empty').classList.toggle('hidden', entries.length > 0);
   list.classList.toggle('hidden', entries.length === 0);
-  for (const e of entries) {
-    const row = el('div', 'call');
-    row.appendChild(avatar(e.picture, e.caller, false));
+  entries.forEach((e, i) => {
+    const row = el('button', 'call');
+    row.id = 'call-' + i;
+    const pic = el('div', 'avatar');
+    fillAvatar(pic, e.picture, e.caller);
+    row.appendChild(pic);
+
     const who = el('div', 'who');
     who.appendChild(el('div', e.outcome === 'missed' ? 'caller missed' : 'caller', e.caller));
-    who.appendChild(el('div', 'outcome', outcomeText(e.outcome)));
+    const meta = el('div', 'meta');
+    const icon = document.createElement('img');
+    icon.setAttribute('src', outcomeIcon(e.outcome));
+    meta.appendChild(icon);
+    meta.appendChild(el('div', 'meta-line', outcomeText(e.outcome) + ' · ' + when(e.day, e.time)));
+    who.appendChild(meta);
     row.appendChild(who);
-    row.appendChild(el('div', 'when', when(e.day, e.time)));
+
+    row.addEventListener('click', () => { detail = i; renderDetail(); show('detail'); });
     list.appendChild(row);
+  });
+}
+
+function renderDetail() {
+  const e = (state.history || [])[detail];
+  if (!e) { if (view === 'detail') show('recent'); return; }
+  fillAvatar($('detail-avatar'), e.picture, e.caller);
+  $('detail-name').textContent = e.caller;
+  $('detail-icon').setAttribute('src', outcomeIcon(e.outcome));
+  $('detail-meta').textContent = outcomeText(e.outcome) + ' · ' + when(e.day, e.time);
+
+  const box = $('transcript');
+  box.replaceChildren();
+  const lines = e.lines || [];
+  if (lines.length === 0) {
+    box.appendChild(el('div', 'unheard', t('This call was not answered.')));
+    return;
   }
+  for (const line of lines) box.appendChild(el('div', 'bubble', line));
 }
 
 function renderTones() {
@@ -75,9 +125,13 @@ function renderTones() {
   for (const tone of state.ringtones || []) {
     const row = el('button', tone.id === state.settings.ringtone ? 'tone active' : 'tone');
     row.id = 'tone-' + tone.id;
-    row.appendChild(el('div', 'dot'));
-    row.appendChild(el('div', 'tone-name', tone.builtIn ? t(tone.name) : tone.name));
-    if (!tone.builtIn) row.appendChild(el('div', 'tone-from', t('From a mod')));
+    const radio = el('div', 'radio');
+    radio.appendChild(el('div', 'dot'));
+    row.appendChild(radio);
+    const text = el('div', 'tone-text');
+    text.appendChild(el('div', 'tone-name', tone.builtIn ? t(tone.name) : tone.name));
+    if (!tone.builtIn) text.appendChild(el('div', 'tone-from', t('From a mod')));
+    row.appendChild(text);
     row.addEventListener('click', () => {
       s1.call('calls.ringtone', tone.id);
       s1.call('calls.preview', tone.id);
@@ -91,28 +145,39 @@ function renderTones() {
   $('volume-out').textContent = String(volume);
 
   const muted = !!state.settings.muted;
-  const mute = $('mute');
-  mute.textContent = muted ? t('Ringer off') : t('Ringer on');
-  mute.classList.toggle('on', muted);
+  $('switch').classList.toggle('on', muted);
   $('mute-hint').textContent = muted ? t('Calls show without a sound.') : '';
 }
 
 function renderIncoming() {
   const call = state.ringing;
-  const box = $('incoming');
-  box.classList.toggle('hidden', !call);
-  if (!call) return;
-  const slot = $('in-avatar');
-  slot.replaceChildren();
-  const pic = avatar(call.picture, call.caller, true);
-  for (const child of Array.from(pic.children)) slot.appendChild(child);
+  $('incoming').classList.toggle('hidden', !call);
+  if (!call) { stopBreathing(); return; }
+  fillAvatar($('in-avatar'), call.picture, call.caller);
   $('in-name').textContent = call.caller;
+  startBreathing();
+}
+
+// The rings around the portrait swell and settle while the phone rings; the transition in app.css does the motion.
+function startBreathing() {
+  if (breatheTimer != null) return;
+  breatheTimer = setInterval(() => {
+    breathe = !breathe;
+    $('ring-outer').classList.toggle('out', breathe);
+    $('ring-inner').classList.toggle('out', breathe);
+  }, 1300);
+}
+
+function stopBreathing() {
+  if (breatheTimer != null) clearInterval(breatheTimer);
+  breatheTimer = null;
 }
 
 function render() {
   if (!state) return;
-  renderTabs();
+  renderViews();
   renderHistory();
+  if (view === 'detail') renderDetail();
   renderTones();
   renderIncoming();
 }
@@ -123,8 +188,11 @@ function refresh() {
   render();
 }
 
-$('tab-recent').addEventListener('click', () => { tab = 'recent'; renderTabs(); });
-$('tab-ringtone').addEventListener('click', () => { tab = 'ringtone'; renderTabs(); });
+// ----------------------------------------------------------------- wiring --
+
+$('nav-recent').addEventListener('click', () => show('recent'));
+$('nav-tone').addEventListener('click', () => show('tone'));
+$('back').addEventListener('click', () => show('recent'));
 
 $('answer').addEventListener('click', () => {
   const answer = s1.call('calls.answer');

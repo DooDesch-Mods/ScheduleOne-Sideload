@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Globalization;
 using System.Text;
 using DooDesch.Localization;
@@ -51,6 +52,8 @@ namespace Sideload.Calls
 
             internal bool Drive;
             internal int DriveLine;
+            internal bool WasInVehicle; // the small dialog moves to the middle when the player gets out of the car
+            internal int StartLine;    // the first line the call screen shows, after leaving the car mid-call
             internal float DriveNext;
             internal float StartAt = -1f;
             internal float OpenedAt;
@@ -209,14 +212,23 @@ namespace Sideload.Calls
             call.State = State.Talking;
             call.Completed = false;
             call.Drive = drive;
+            call.WasInVehicle = local != null && local.IsInVehicle;
+            call.StartLine = 0;
+            call.Data = null;
             Phone.PhoneScreen.Lower();
 
-            if (drive)
+            if (drive && DrivePanel.Show(call.Picture, call.Caller))
             {
                 call.DriveLine = 0;
                 call.DriveNext = Time.time + LineSeconds(call.Lines[0]);
-                DrivePanel.Show();
-                Core.Log?.Msg($"calls: '{call.Id}' answered at the wheel - it plays in the side panel.");
+                DrivePanel.SetLine(call.Lines[0]);
+                Core.Log?.Msg($"calls: '{call.Id}' answered at the wheel - it plays in the small call dialog on the left.");
+            }
+            else if (drive)
+            {
+                call.Drive = false;
+                call.StartAt = Time.unscaledTime + 0.35f;
+                Core.Log?.Warning($"calls: '{call.Id}' answered at the wheel, but the small call dialog is not available - the call screen opens.");
             }
             else
             {
@@ -229,6 +241,53 @@ namespace Sideload.Calls
             Fire(call, "answered");
             Changed();
             return null;
+        }
+
+        /// <summary>True while the player is in a call, in either view.</summary>
+        internal static bool IsTalking
+        {
+            get { Call call = Current; return call != null && call.State == State.Talking; }
+        }
+
+        /// <summary>
+        /// Moves the running call between the small dialog on the left (it runs alongside, lines move on by themselves)
+        /// and the game's call screen in the middle (the player moves on with the key). The line on screen carries over.
+        /// </summary>
+        internal static void ToggleView()
+        {
+            Call call = Current;
+            if (call == null || call.State != State.Talking) { Core.Log?.Msg("calls: the phone key toggles nothing - no call is running."); return; }
+
+            if (call.Drive)
+            {
+                DrivePanel.Hide();
+                call.Drive = false;
+                call.StartLine = Math.Min(call.DriveLine, call.Lines.Length - 1);
+                call.Data = null;
+                call.StartAt = Time.unscaledTime;
+                Core.Log?.Msg($"calls: '{call.Id}' moves to the middle at line {call.StartLine + 1}.");
+                Changed();
+                return;
+            }
+
+            CallInterface ci = Singleton<CallInterface>.InstanceExists ? Singleton<CallInterface>.Instance : null;
+            if (call.StartAt >= 0f || ci == null || !ci.IsOpen) { Core.Log?.Msg($"calls: '{call.Id}' is still opening - the phone key waits for the call screen."); return; }
+
+            int line = call.StartLine;
+            try { line = call.StartLine + Math.Max(0, ci.currentCallStage); }
+            catch (Exception e) { Core.Log?.Warning("calls: the call screen's line could not be read, the small dialog starts at the first line it had: " + e.Message); }
+            line = Math.Min(line, call.Lines.Length - 1);
+
+            if (!DrivePanel.Show(call.Picture, call.Caller)) { Core.Log?.Warning($"calls: '{call.Id}' stays in the middle - the small dialog is not available."); return; }
+            call.Drive = true;
+            call.DriveLine = line;
+            call.DriveNext = Time.time + LineSeconds(call.Lines[line]);
+            Player local = Player.Local;
+            call.WasInVehicle = local != null && local.IsInVehicle;
+            ci.Close();
+            DrivePanel.SetLine(call.Lines[line]);
+            Core.Log?.Msg($"calls: '{call.Id}' moves to the small dialog at line {line + 1}.");
+            Changed();
         }
 
         internal static string Decline()
@@ -353,10 +412,29 @@ namespace Sideload.Calls
 
         private static void TickDrive(Call call)
         {
+            // Out of the car mid-call: the rest of the call moves to the game's call screen, from the line it was on.
+            Player local = Player.Local;
+            bool inCar = local != null && local.IsInVehicle;
+            bool leftCar = call.WasInVehicle && !inCar;
+            call.WasInVehicle = inCar;
+            if (leftCar)
+            {
+                DrivePanel.Hide();
+                call.Drive = false;
+                call.StartLine = Math.Min(call.DriveLine, call.Lines.Length - 1);
+                call.Data = null;
+                call.StartAt = Time.unscaledTime + 0.35f;
+                Core.Log?.Msg($"calls: the player left the car during '{call.Id}' - the call screen takes over at line {call.StartLine + 1}.");
+                Changed();
+                return;
+            }
+
+            DrivePanel.Tick();
             if (Time.time < call.DriveNext) return;
             call.DriveLine++;
             if (call.DriveLine >= call.Lines.Length) { DrivePanel.Hide(); Heard(call); return; }
             call.DriveNext = Time.time + LineSeconds(call.Lines[call.DriveLine]);
+            DrivePanel.SetLine(call.Lines[call.DriveLine]);
             Changed();
         }
 
@@ -421,7 +499,9 @@ namespace Sideload.Calls
             }
             catch (Exception e) { Core.Log?.Warning("calls: the game clock could not be read for the history: " + e.Message); }
 
-            CallStore.Add(new CallStore.Entry { CallId = call.Id, Caller = call.Caller, NpcId = call.NpcId, Outcome = outcome, Day = day, Time = time });
+            // The transcript keeps what the player was told; a call nobody took has none.
+            string[] said = outcome == "answered" ? call.Lines.Select(Plain).ToArray() : new string[0];
+            CallStore.Add(new CallStore.Entry { CallId = call.Id, Caller = call.Caller, NpcId = call.NpcId, Outcome = outcome, Day = day, Time = time, Lines = said });
         }
 
         private static void Fire(Call call, string evt)
@@ -473,8 +553,9 @@ namespace Sideload.Calls
             data.name = "Sideload.Call." + call.Id;
             data.hideFlags = HideFlags.DontUnloadUnusedAsset;
             data.CallerID = caller;
-            var stages = new Il2CppReferenceArray<PhoneCallData.Stage>(call.Lines.Length);
-            for (int i = 0; i < call.Lines.Length; i++) stages[i] = new PhoneCallData.Stage { Text = call.Lines[i] };
+            int first = Math.Max(0, Math.Min(call.StartLine, call.Lines.Length - 1));
+            var stages = new Il2CppReferenceArray<PhoneCallData.Stage>(call.Lines.Length - first);
+            for (int i = first; i < call.Lines.Length; i++) stages[i - first] = new PhoneCallData.Stage { Text = call.Lines[i] };
             data.Stages = stages;
             data.onCallCompleted = new UnityEvent();
             Call owner = call;
@@ -548,7 +629,10 @@ namespace Sideload.Calls
                 sb.Append(",\"outcome\":"); Json.Str(sb, e.Outcome);
                 sb.Append(",\"day\":").Append(e.Day).Append(",\"time\":").Append(e.Time);
                 sb.Append(",\"picture\":"); Json.Str(sb, NpcPicture(e.NpcId));
-                sb.Append('}');
+                sb.Append(",\"lines\":[");
+                string[] said = e.Lines ?? new string[0];
+                for (int j = 0; j < said.Length; j++) { if (j > 0) sb.Append(','); Json.Str(sb, said[j]); }
+                sb.Append("]}");
             }
             sb.Append(']');
 
@@ -608,7 +692,6 @@ namespace Sideload.Calls
                 byte[] png = Portraits.Png(sprite);
                 if (png == null) return "";
                 Paint.ImageCache.Supply(CallsApp.Id, name, png);
-                Paint.ImageCache.Supply(DrivePanel.Id, name, png);
                 _suppliedPictures.Add(name);
             }
             return "s1://" + name;
@@ -627,7 +710,6 @@ namespace Sideload.Calls
         {
             string state = StateJson();
             Script.Bridge.Emit(CallsApp.Id, "calls.changed", state);
-            Script.Bridge.Emit(DrivePanel.Id, "calls.changed", state);
         }
     }
 }

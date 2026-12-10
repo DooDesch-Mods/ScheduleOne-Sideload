@@ -28,10 +28,11 @@ Every developer tool in it is off unless you switch it on. It is a single file -
 
 It adds one phone app, **Calls**, for mods that phone you:
 
-- A ringtone made for a phone instead of the payphone bell. Five to choose from, with volume and a silent mode.
+- A ringtone made for a phone instead of the payphone bell. Six to choose from, with volume and a silent mode.
 - Take the phone out while it rings and the incoming call fills the screen: answer or decline.
-- At the wheel the call plays in a small panel at the side of the screen, so you keep driving.
-- The call history of each save, with missed calls on the app's badge.
+- At the wheel the game's call dialog plays small on the left, so you keep driving. Get out and it moves to the middle.
+- During a call the phone key moves the dialog between small on the left and the middle.
+- The call history of each save, with missed calls on the app's badge. Tap a call to read what was said.
 
 ## For mod authors
 
@@ -50,7 +51,7 @@ It adds one phone app, **Calls**, for mods that phone you:
   name under `Mods/<appId>/` wins over it. That is one mechanism for your dev loop and for players reskinning
   your app.
 - **Phone calls in one call.** `Calls.Ring(id, spec)` rings the phone with the game's own incoming-call card,
-  answers on the game's call screen, or in a side panel at the wheel, and tells you whether the player heard it
+  answers on the game's call screen, or small on the left at the wheel, and tells you whether the player heard it
   out, declined, missed or hung up.
 - **No hard dependency.** `Sideload.Api` is one file with zero references. It finds the host by reflection,
   so every call is a no op when Sideload is not installed and lights up when it is.
@@ -381,7 +382,7 @@ structured. `s1.call` is synchronous and returns a string, not a Promise.
 ### Phone calls
 
 Needs Sideload 1.39.0. Ring the local player's phone; Sideload does the card, the ringtone, the incoming
-screen, the call screen, the side panel at the wheel and the history.
+screen, the call screen, the small dialog at the wheel and the history.
 
 ```csharp
 CallHandle call = Calls.Ring("mymod.intro", new CallSpec

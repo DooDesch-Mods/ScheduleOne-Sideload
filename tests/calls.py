@@ -50,11 +50,38 @@ def run(game, command, until=None, wait_ms=8000):
     return found
 
 
-def has(found, text):
-    return any(text in l for l in found)
+START = {"offset": 0}
+
+
+def fresh(game, text):
+    """Log lines holding `text`, written since this run started. A check that read the whole log would pass on
+    a line an earlier run left behind."""
+    path = game.log_path()
+    if not path:
+        return []
+    with open(path, "rb") as handle:
+        handle.seek(START["offset"])
+        data = handle.read().decode("utf-8", errors="replace")
+    return [l for l in data.splitlines() if text in l]
+
+
+def mark_start(game):
+    path = game.log_path()
+    START["offset"] = os.path.getsize(path) if path and os.path.exists(path) else 0
+
+
+def has(found, text):    return any(text in l for l in found)
 
 
 def state(game):
+    # Through the page first: with transcripts in the history the state outgrows a log line.
+    try:
+        raw = game.eval(APP, "s1.call('calls.state')")
+        if isinstance(raw, str) and raw.startswith("{"):
+            return json.loads(raw)
+        print("    state through the page gave %r, falling back to the log" % (raw if raw is None else str(raw)[:80]))
+    except Exception as e:
+        print("    state through the page failed (%s), falling back to the log" % e)
     found = lines_of(game.run("callsstate", until=r"\[callsstate\]"))
     for l in found:
         if "[callsstate]" in l:
@@ -90,9 +117,11 @@ def main():
     a = p.parse_args()
     os.makedirs(a.out, exist_ok=True)
     game = s1.Game(a.slot) if a.slot else s1.Game()
+    mark_start(game)
 
     # 1. The app is on the phone.
     check(bool(game.log(grep="app registered: " + APP, lines=5)), "the Calls app is registered")
+    check(bool(game.log(grep="'" + APP + "' icon placed first on the home screen", lines=5)), "the Calls icon is the first app")
 
     # 2. A call rings: state, ringtone, card.
     found = run(game, "callsring t1", until="ringtone '.*' plays|rings silently", wait_ms=6000)
@@ -104,14 +133,14 @@ def main():
 
     # 3. Taking the phone out shows the incoming screen.
     phone(game, True)
-    check(bool(game.log(grep="incoming screen is shown", lines=5)), "taking the phone out opens the incoming screen")
+    check(bool(fresh(game, "incoming screen is shown")), "taking the phone out opens the incoming screen")
     shot(game, a.out, "02-incoming.png")
 
     # 4. Answer on foot through the real button: the game's call screen opens.
     hit = game.click(APP, "#answer")
     print("    click #answer: %s" % hit)
     time.sleep(1.5)
-    check(bool(game.log(grep="'t1' is on the call screen", lines=5)), "answering on foot opens the call screen")
+    check(bool(fresh(game, "'t1' is on the call screen")), "answering on foot opens the call screen")
     shot(game, a.out, "03-callscreen.png")
 
     # 5. Closing early rings again after the delay.
@@ -122,27 +151,36 @@ def main():
     s = state(game)
     check(s is not None and s.get("ringing") and s["ringing"]["id"] == "t1", "t1 rings again after the delay")
 
-    # 6. Heard to the end: three lines on the call screen.
+    # 6. The phone key moves the call to the small dialog and back, then it is heard to the end.
     run(game, "callsanswer", until=r"\[callsanswer\]")
+    time.sleep(1.5)
+    run(game, "callsview", until=r"\[callsview\]")
     time.sleep(1.2)
-    for _ in range(3):
+    check(bool(fresh(game, "'t1' moves to the small dialog")), "the phone key moves a call on foot to the small dialog")
+    shot(game, a.out, "03b-small.png")
+    run(game, "callsview", until=r"\[callsview\]")
+    time.sleep(1.5)
+    check(bool(fresh(game, "'t1' moves to the middle")), "the phone key moves it back to the middle")
+    for _ in range(8):
+        if fresh(game, "heard 't1' out"):
+            break
         run(game, "callsnext", until=r"\[callsnext\]")
-        time.sleep(0.4)
+        time.sleep(0.6)
     time.sleep(0.6)
-    check(bool(game.log(grep="heard 't1' out", lines=5)), "t1 heard to the end")
-    check(bool(game.log(grep="'t1' event: heard", lines=5)), "the mod gets the heard event")
+    check(bool(fresh(game, "heard 't1' out")), "t1 heard to the end")
+    check(bool(fresh(game, "'t1' event: heard")), "the mod gets the heard event")
 
     # 7. Declined.
     run(game, "callsring t2", until="rings")
     time.sleep(0.5)
     found = run(game, "callsdecline", until=r"\[callsdecline\]")
     time.sleep(0.3)
-    check(bool(game.log(grep="'t2' event: declined", lines=5)), "declining fires declined")
+    check(bool(fresh(game, "'t2' event: declined")), "declining fires declined")
 
     # 8. Missed after its ring time, with badge and notification.
     run(game, "callsring t3 - 3", until="rings")
     time.sleep(4.5)
-    check(bool(game.log(grep="'t3' was not answered within", lines=5)), "an unanswered call with ringFor is missed")
+    check(bool(fresh(game, "'t3' was not answered within")), "an unanswered call with ringFor is missed")
     s = state(game)
     check(s is not None and s.get("missed", 0) >= 1, "the missed call counts on the app badge")
 
@@ -151,20 +189,20 @@ def main():
     time.sleep(0.5)
     run(game, "callsanswer drive", until=r"\[callsanswer\]")
     time.sleep(1.8)
-    check(bool(game.log(grep="'t4' answered at the wheel", lines=5)), "a call at the wheel uses the side panel")
+    check(bool(fresh(game, "'t4' answered at the wheel")), "a call at the wheel uses the small call dialog")
     shot(game, a.out, "04-drive.png")
     deadline = time.time() + 45
     heard = False
     while time.time() < deadline and not heard:
         time.sleep(2)
-        heard = bool(game.log(grep="heard 't4' out", lines=5))
+        heard = bool(fresh(game, "heard 't4' out"))
     check(heard, "the side panel reaches the last line by itself")
 
     # 10. Withdrawn while ringing.
     run(game, "callsring t5", until="rings")
     run(game, "callswithdraw t5", until="withdrawn")
     time.sleep(0.3)
-    check(bool(game.log(grep="'t5' event: withdrawn", lines=5)), "withdrawing fires withdrawn")
+    check(bool(fresh(game, "'t5' event: withdrawn")), "withdrawing fires withdrawn")
     s = state(game)
     check(s is not None and not s.get("ringing"), "nothing rings after the withdraw")
 
@@ -176,20 +214,33 @@ def main():
     phone(game, True)
     game.call("sideload_open_app", {"appId": APP})
     time.sleep(1.0)
+    check(game.eval(APP, "s1.orientation") == "portrait", "the app opens in portrait")
     shot(game, a.out, "05-recent.png")
-    game.click(APP, "#tab-ringtone")
+    s = state(game)
+    history = (s or {}).get("history", [])
+    heard = next((i for i, h in enumerate(history) if h["outcome"] == "answered" and h.get("lines")), -1)
+    check(heard >= 0, "an answered call keeps what was said (%d entries)" % len(history))
+    if heard >= 0:
+        print("    click call: %s" % game.click(APP, "#call-%d" % heard))
+        time.sleep(0.8)
+        bubbles = game.eval(APP, "document.querySelectorAll('#transcript .bubble').length")
+        check(str(bubbles).split(".")[0] == str(len(history[heard]["lines"])), "tapping it shows the transcript (%s bubbles)" % bubbles)
+        shot(game, a.out, "05b-transcript.png")
+        game.click(APP, "#back")
+        time.sleep(0.6)
+    game.click(APP, "#nav-tone")
     time.sleep(0.6)
-    print("    click tone: %s" % game.click(APP, "#tone-marimba"))
+    print("    click tone: %s" % game.click(APP, "#tone-windchime"))
     time.sleep(1.0)
     s = state(game)
-    check(s is not None and s["settings"]["ringtone"] == "marimba", "picking a tone stores it (%s)" % (s or {}).get("settings"))
+    check(s is not None and s["settings"]["ringtone"] == "windchime", "picking a tone stores it (%s)" % (s or {}).get("settings"))
     shot(game, a.out, "06-ringtone.png")
     files = glob.glob(os.path.join(game.root, "UserData", "Sideload", "Calls", "history-*.tsv"))
     check(len(files) > 0, "the history is written per save (%s)" % (files[0] if files else "none"))
     phone(game, False)
 
     # 12. No errors from the call system.
-    errors = [l for l in game.log(grep="calls:", lines=400) if " failed" in l or " threw" in l]
+    errors = [l for l in fresh(game, "calls:") if " failed" in l or " threw" in l]
     check(not errors, "no call errors in the log" + ("" if not errors else ": " + " | ".join(errors)[:400]))
 
     print("%d check(s) failed" % failed if failed else "all checks passed")

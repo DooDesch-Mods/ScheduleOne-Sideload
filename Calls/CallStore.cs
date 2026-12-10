@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text;
 
 namespace Sideload.Calls
@@ -20,7 +21,11 @@ namespace Sideload.Calls
             internal string Outcome;   // answered, declined, missed
             internal int Day;
             internal int Time;         // the game's HHMM clock
+            internal string[] Lines;   // what was said, without markup; empty for a call nobody took
         }
+
+        // Separates the lines of one call inside its TSV field: a control character no call text contains.
+        private const char LineSeparator = '\u001f';
 
         private const int MaxEntries = 100;
 
@@ -102,6 +107,7 @@ namespace Sideload.Calls
                         CallId = f[3],
                         Caller = f[4],
                         NpcId = f[5],
+                        Lines = f.Length > 6 && f[6].Length > 0 ? f[6].Split(LineSeparator) : new string[0],
                     });
                 }
                 Core.Log?.Msg($"calls: {_history.Count} history entries for save '{name}'.");
@@ -129,7 +135,8 @@ namespace Sideload.Calls
                 var sb = new StringBuilder();
                 foreach (Entry e in _history)
                     sb.Append(e.Day).Append('\t').Append(e.Time).Append('\t').Append(Clean(e.Outcome)).Append('\t')
-                      .Append(Clean(e.CallId)).Append('\t').Append(Clean(e.Caller)).Append('\t').Append(Clean(e.NpcId)).Append('\n');
+                      .Append(Clean(e.CallId)).Append('\t').Append(Clean(e.Caller)).Append('\t').Append(Clean(e.NpcId))
+                      .Append('\t').Append(string.Join(LineSeparator.ToString(), (e.Lines ?? new string[0]).Select(l => Clean(l).Replace(LineSeparator, ' ')))).Append('\n');
                 File.WriteAllText(_historyFile, sb.ToString());
             }
             catch (Exception e)

@@ -34,6 +34,7 @@ namespace Sideload.Calls
             new Tone { Id = "digital", Name = "Digital", Build = BuildDigital, Source = "Sideload" },
             new Tone { Id = "chime", Name = "Chime", Build = BuildChime, Source = "Sideload" },
             new Tone { Id = "retro", Name = "Retro", Build = BuildRetro, Source = "Sideload" },
+            new Tone { Id = "windchime", Name = "Wind Chime", Build = BuildWindChime, Source = "Sideload" },
         };
 
         private static AudioSource _speaker;
@@ -255,6 +256,10 @@ namespace Sideload.Calls
             float scale = peak > 0f ? 0.7f / peak : 1f;
             for (int i = 0; i < buf.Length; i++) buf[i] *= scale;
 
+            // A ringing tail cut by the end of the buffer clicks where the loop starts over; fade the last 0.3 s out.
+            int fade = Mathf.Min(buf.Length, (int)(0.3f * Rate));
+            for (int i = 0; i < fade; i++) buf[buf.Length - 1 - i] *= i / (float)fade;
+
             AudioClip clip = AudioClip.Create("Sideload.Ringtone." + name, buf.Length, 1, Rate, false);
             clip.SetData(buf, 0);
             return clip;
@@ -312,6 +317,42 @@ namespace Sideload.Calls
             for (int n = 0; n < notes.Length; n++)
                 Beep(buf, 0.7f + n * 0.09f, 0.08f, Note(notes[n]), 0.6f, true);
             return Finish("retro", buf);
+        }
+
+        /// <summary>Tubes of a wind chime on a pentatonic scale, struck in a loose, unhurried cluster and left to ring.
+        /// The order comes from a fixed seed, so the tone is the same on every machine.</summary>
+        private static AudioClip BuildWindChime()
+        {
+            var buf = new float[(int)(4.4f * Rate)];
+            int[] scale = { 3, 5, 7, 10, 12, 15, 17, 19 };   // C5 D5 E5 G5 A5 C6 D6 E6
+            var random = new System.Random(7);
+            float at = 0f;
+            for (int n = 0; n < 9; n++)
+            {
+                Tube(buf, at, Note(scale[random.Next(scale.Length)]), 0.55f + 0.45f * (float)random.NextDouble());
+                at += 0.12f + 0.2f * (float)random.NextDouble();
+            }
+            return Finish("windchime", buf);
+        }
+
+        /// <summary>A chime tube: the partials of a bar free at both ends (1, 2.76, 5.40, 8.93), a long shimmering
+        /// fundamental and quick upper partials, and a slight beat between two close copies of the fundamental.</summary>
+        private static void Tube(float[] buf, float start, float freq, float gain)
+        {
+            float[] ratios = { 1f, 1.003f, 2.76f, 5.40f, 8.93f };
+            float[] amps = { 0.6f, 0.4f, 0.35f, 0.15f, 0.06f };
+            float[] decays = { 1.3f, 1.3f, 0.6f, 0.25f, 0.1f };
+            int from = (int)(start * Rate);
+            for (int p = 0; p < ratios.Length; p++)
+            {
+                int length = (int)(decays[p] * 5f * Rate);
+                for (int i = 0; i < length && from + i < buf.Length; i++)
+                {
+                    float t = i / (float)Rate;
+                    float attack = Mathf.Min(1f, t / 0.002f);
+                    buf[from + i] += gain * amps[p] * attack * Mathf.Sin(2f * Mathf.PI * freq * ratios[p] * t) * Mathf.Exp(-t / decays[p]);
+                }
+            }
         }
     }
 }

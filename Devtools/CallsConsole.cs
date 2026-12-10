@@ -18,6 +18,7 @@ namespace Sideload.Devtools
             "callsdecline - decline the ringing call\n" +
             "callshangup - close the open call before its last line\n" +
             "callsnext - move the open call screen to its next line\n" +
+            "callsview - move the running call between the small dialog and the middle, as the phone key does\n" +
             "callswithdraw <id> - take a call back\n" +
             "callsstate - log the state the Calls app sees\n" +
             "callstone <id> - play one pass of a ringtone";
@@ -41,7 +42,7 @@ namespace Sideload.Devtools
             if (parts.Length == 0 || !parts[0].StartsWith("calls", StringComparison.OrdinalIgnoreCase)) return false;
             string cmd = parts[0].ToLowerInvariant();
             if (cmd != "callshelp" && cmd != "callsring" && cmd != "callsanswer" && cmd != "callsdecline" && cmd != "callshangup"
-                && cmd != "callsnext" && cmd != "callswithdraw" && cmd != "callsstate" && cmd != "callstone") return false;
+                && cmd != "callsnext" && cmd != "callsview" && cmd != "callswithdraw" && cmd != "callsstate" && cmd != "callstone") return false;
 
             // Both SubmitCommand overloads are patched and the string one calls the list one.
             if (Time.frameCount == _lastFrame) return true;
@@ -59,6 +60,7 @@ namespace Sideload.Devtools
                     case "callsdecline": Report("callsdecline", Calls.CallCenter.Decline()); break;
                     case "callshangup": Report("callshangup", Calls.CallCenter.HangUp()); break;
                     case "callsnext": Next(); break;
+                    case "callsview": Calls.CallCenter.ToggleView(); Core.Log?.Msg("[callsview] done."); break;
                     case "callswithdraw":
                         if (parts.Length < 2) Core.Log?.Warning("callswithdraw: give the call id.");
                         else Calls.CallCenter.Withdraw(parts[1], "console");

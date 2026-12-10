@@ -16,7 +16,10 @@ namespace Sideload.Calls
             CallStore.LoadSettings();
 
             Registry.RegisterApp(Id, L10n.T("Calls"), L10n.T("Calls"), "Sideload.Assets.calls", typeof(Core).Assembly);
-            Registry.DeclareOrientations(Id, "landscape");
+            Registry.DeclareOrientations(Id, "portrait");
+            var reg = Registry.Find(Id);
+            if (reg != null) reg.FirstOnHome = true;
+            else Core.Log?.Warning("calls: the Calls app is not in the registry after registering - its icon goes last.");
 
             Script.Bridge.Handle(Id, "calls.state", (_, __) => CallCenter.StateJson());
             Script.Bridge.Handle(Id, "calls.answer", (_, __) => CallCenter.Answer() ?? "ok");
@@ -26,9 +29,6 @@ namespace Sideload.Calls
             Script.Bridge.Handle(Id, "calls.ringtone", (_, arg) => SetRingtone(arg));
             Script.Bridge.Handle(Id, "calls.volume", (_, arg) => SetVolume(arg));
             Script.Bridge.Handle(Id, "calls.muted", (_, arg) => SetMuted(arg));
-
-            // The side panel at the wheel draws the same state; it only reads.
-            Script.Bridge.Handle(DrivePanel.Id, "calls.state", (_, __) => CallCenter.StateJson());
         }
 
         private static string SetRingtone(string id)

@@ -291,7 +291,12 @@ namespace Sideload.Phone
 
             _icon = Object.Instantiate(prefab, icons);
             _icon.name = iconName;
-            _icon.transform.SetAsLastSibling();
+            if (_reg.FirstOnHome)
+            {
+                _icon.transform.SetAsFirstSibling();
+                Core.Log?.Msg($"'{Id}' icon placed first on the home screen, before {icons.childCount - 1} other icon(s).");
+            }
+            else _icon.transform.SetAsLastSibling();
             _icon.SetActive(true);
 
             Dress(_icon.transform, AppIconSprite.For(_reg), _reg.IconLabel, _reg.Id);
