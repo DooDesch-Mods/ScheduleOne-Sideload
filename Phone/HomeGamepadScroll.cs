@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
@@ -25,6 +26,10 @@ namespace Sideload.Phone
         /// <summary>Room above and below the selected icon, so its label is in view too.</summary>
         private static readonly Vector2 Margin = new Vector2(0f, 40f);
 
+        /// <summary>How far the grid may be pulled past an edge. Elastic movement still bounces within this.</summary>
+        private const float MaxOvershoot = 60f;
+
+        private static readonly HashSet<int> _capped = new HashSet<int>();
         private static int _loggedHome;
         private static bool _loggedNoScroll;
 
@@ -103,17 +108,8 @@ namespace Sideload.Phone
                 Core.Log?.Warning($"home panel already scrolls '{panel.scrollRect.name}', not '{scroll.name}' - left as it is.");
             }
 
-            // S1API's scroll view is Elastic. uGUI moves Elastic content by the full wheel delta without any bound and
-            // only springs it back afterwards, so a few wheel notches shove the whole grid out of the phone, even when
-            // every icon fits and there is nothing to scroll. Clamped stops the grid at its edges. Until S1API ships the
-            // same setting this is set here.
-            bool clamped = false;
-            if (scroll.movementType == ScrollRect.MovementType.Elastic)
-            {
-                scroll.movementType = ScrollRect.MovementType.Clamped;
-                scroll.StopMovement();
-                clamped = true;
-            }
+            bool unlinked = UnlinkScrollbar(scroll);
+            CapOvershoot(scroll);
 
             int frames = 0;
             for (int i = 0; i < icons.childCount; i++)
@@ -126,12 +122,79 @@ namespace Sideload.Phone
             }
 
             int id = home.GetInstanceID();
-            if (wired || clamped || frames > 0 || _loggedHome != id)
+            if (wired || unlinked || frames > 0 || _loggedHome != id)
             {
                 Core.Log?.Msg($"home screen scrolls with the controller: panel {(wired ? "wired to" : "uses")} '{scroll.name}', "
-                              + $"{frames} icon frame(s) made maskable, {icons.childCount} icon(s), wheel {(clamped ? "clamped to the edges" : "left " + scroll.movementType)}.");
+                              + $"{frames} icon frame(s) made maskable, {icons.childCount} icon(s), scrollbar {(unlinked ? "decoupled from the scroll view" : "left as it is")}, movement {scroll.movementType}.");
                 _loggedHome = id;
             }
+        }
+        /// <summary>
+        /// Stops the wheel from throwing the grid out of the phone while the scroll view stays elastic.
+        ///
+        /// uGUI moves Elastic content by the full wheel delta with no resistance and only springs it back between
+        /// notches, so scrolling without pause drives the grid hundreds of pixels past its edge (measured 554 px at
+        /// one notch a frame) and the icons leave the screen. Past <see cref="MaxOvershoot"/> the position is held at
+        /// that limit; the bounce up to it and the spring back are untouched.
+        /// </summary>
+        private static void CapOvershoot(ScrollRect scroll)
+        {
+            if (!_capped.Add(scroll.GetInstanceID())) return;
+            scroll.onValueChanged.AddListener((UnityEngine.Events.UnityAction<Vector2>)(_ =>
+            {
+                if (scroll == null || scroll.viewport == null || scroll.content == null) return;
+                if (scroll.movementType != ScrollRect.MovementType.Elastic) return;
+                RectTransform content = scroll.content;
+                float range = Mathf.Max(0f, content.rect.height - scroll.viewport.rect.height);
+                Vector2 p = content.anchoredPosition;
+                float held = Mathf.Clamp(p.y, -MaxOvershoot, range + MaxOvershoot);
+                if (held == p.y) return;
+                content.anchoredPosition = new Vector2(p.x, held);
+            }));
+            Core.Log?.Msg($"home screen scroll '{scroll.name}' may overshoot its edges by {MaxOvershoot:0} px at most.");
+        }
+        /// <summary>
+        /// Takes S1API's scrollbar off <see cref="ScrollRect.verticalScrollbar"/> and drives it by hand.
+        ///
+        /// ScrollRect writes that scrollbar's value WITH notification and also listens to it, so its own update comes
+        /// back as a request to reposition. When the icons fit, the value flips between 0 and 1 whenever the wheel pull
+        /// changes direction, and every flip snaps the grid and stops the elastic spring: continuous wheel scrolling
+        /// throws the grid out of the phone. The handle is kept in sync without notification instead, and dragging it
+        /// still scrolls. S1API PR 472 makes the same change upstream; with it the scroll view has no scrollbar
+        /// assigned and this does nothing.
+        /// </summary>
+        private static bool UnlinkScrollbar(ScrollRect scroll)
+        {
+            Scrollbar bar = scroll.verticalScrollbar;
+            if (bar == null) return false;
+
+            scroll.verticalScrollbar = null;
+            bar.gameObject.SetActive(false);   // hidden until there is something to scroll
+
+            scroll.onValueChanged.AddListener((UnityEngine.Events.UnityAction<Vector2>)(position =>
+            {
+                if (bar == null || scroll == null || scroll.viewport == null || scroll.content == null) return;
+                float viewHeight = scroll.viewport.rect.height;
+                float contentHeight = scroll.content.rect.height;
+                float range = contentHeight - viewHeight;
+                bool overflows = range > 0.5f;
+                if (bar.gameObject.activeSelf != overflows) bar.gameObject.SetActive(overflows);
+                if (!overflows) return;
+
+                // The handle shrinks while the grid is pulled past an edge, as a linked scrollbar would show it.
+                float y = scroll.content.anchoredPosition.y;
+                float overshoot = Mathf.Max(0f, Mathf.Max(-y, y - range));
+                bar.size = Mathf.Clamp01((viewHeight - overshoot) / contentHeight);
+                bar.SetValueWithoutNotify(Mathf.Clamp01(position.y));
+            }));
+
+            bar.onValueChanged.AddListener((UnityEngine.Events.UnityAction<float>)(value =>
+            {
+                if (scroll != null) scroll.verticalNormalizedPosition = value;
+            }));
+
+            Core.Log?.Msg($"home screen scrollbar '{bar.name}' decoupled from '{scroll.name}' (S1API scrollbar feedback, S1API PR 472).");
+            return true;
         }
     }
 }

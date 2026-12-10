@@ -97,6 +97,11 @@ namespace Sideload.Devtools
             if (scroll == null) { Core.Log?.Warning("[callshomescroll] refused: the home screen has no ScrollRect (no scroll mod)."); return; }
 
             var system = UnityEngine.EventSystems.EventSystem.current;
+            if (parts.Length > 3 && parts[3].Equals("frames", StringComparison.OrdinalIgnoreCase))
+            {
+                MelonLoader.MelonCoroutines.Start(ScrollOverFrames(scroll, delta, times));
+                return;
+            }
             for (int i = 0; i < times; i++)
             {
                 var ev = new UnityEngine.EventSystems.PointerEventData(system) { scrollDelta = new Vector2(0f, delta) };
@@ -113,6 +118,31 @@ namespace Sideload.Devtools
                 var child = content.GetChild(i).Cast<RectTransform>();
                 Core.Log?.Msg($"[callshomescroll]   #{i} '{child.name}' active {child.gameObject.activeSelf} pos {child.anchoredPosition} size {child.rect.size}");
             }
+        }
+
+        /// <summary>
+        /// One wheel notch per frame, as a player scrolling without pause, then 40 frames to settle. A jump is a frame
+        /// in which the grid moved against the wheel by more than 4 px while the wheel was still pushing - the snap the
+        /// scrollbar feedback caused.
+        /// </summary>
+        private static System.Collections.IEnumerator ScrollOverFrames(UnityEngine.UI.ScrollRect scroll, float delta, int times)
+        {
+            var system = UnityEngine.EventSystems.EventSystem.current;
+            float last = scroll.content.anchoredPosition.y, maxOff = 0f;
+            int jumps = 0;
+            float push = -Mathf.Sign(delta);   // a negative wheel delta moves the content up (positive y)
+            for (int i = 0; i < times + 40; i++)
+            {
+                if (scroll == null || scroll.content == null) { Core.Log?.Warning("[callshomescroll] frames: the scroll view went away."); yield break; }
+                if (i < times) scroll.OnScroll(new UnityEngine.EventSystems.PointerEventData(system) { scrollDelta = new Vector2(0f, delta) });
+                yield return null;
+                float y = scroll.content.anchoredPosition.y;
+                if (i < times && (y - last) * push < -4f) jumps++;
+                maxOff = Mathf.Max(maxOff, Mathf.Abs(y));
+                last = y;
+            }
+            Core.Log?.Msg($"[callshomescroll] frames {times} x {delta}: jumps {jumps}, furthest {maxOff:0.0} px, settled at {scroll.content.anchoredPosition.y:0.0} px, "
+                          + $"scrollbar assigned {scroll.verticalScrollbar != null}, movement {scroll.movementType}.");
         }
 
         /// <summary>Gets the player in and out of a car for the call tests, and reports where the camera sits relative
