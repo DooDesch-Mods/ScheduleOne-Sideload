@@ -120,6 +120,9 @@ namespace Sideload
             // any build configuration.
             if (Config.Preferences.DevTools) Devtools.Cdp.CdpServer.Start(Config.Preferences.DevToolsPort);
 
+            // The Calls app, in every build: calls other mods place through the API are answered there.
+            Calls.CallsApp.Register();
+
 #if DEBUG
             Devtools.SelfTestApp.Register();
 #endif
@@ -165,6 +168,8 @@ namespace Sideload
             }
         }
 
+        private static string _lastCallError;
+
         /// <summary>Drives every mounted page: script timers, and the single rebuild that a frame's worth of DOM
         /// changes adds up to.</summary>
         public override void OnUpdate()
@@ -187,6 +192,20 @@ namespace Sideload
             // Escape and right-click while one of our fields holds the keyboard - the game refuses to raise the exit
             // action at all in that state, and an app that keeps the caret would otherwise have no way out.
             using (Profiling.Phase.Of("sideload.typingexit")) Phone.TypingExit.Tick();
+
+            // Ringing, the incoming-call card, the call screen and the side panel at the wheel. Returns early when no
+            // call is waiting, apart from noticing a save change.
+            using (Profiling.Phase.Of("sideload.calls"))
+            {
+                try { Calls.CallCenter.Tick(); }
+                catch (Exception e)
+                {
+                    // Once per distinct failure: this runs every frame, and the same exception each frame would bury
+                    // the log.
+                    if (e.Message != _lastCallError) Log.Error("calls: the call tick failed: " + e);
+                    _lastCallError = e.Message;
+                }
+            }
 
             // The first-open fade. Does nothing on a frame with no fade running.
             using (Profiling.Phase.Of("sideload.appfade")) Phone.AppFade.Tick(UnityEngine.Time.unscaledDeltaTime);

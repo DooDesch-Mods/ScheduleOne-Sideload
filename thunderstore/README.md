@@ -18,9 +18,11 @@
 
 ## Players
 
-Sideload adds no gameplay, no menu and no phone app of its own. Mods that build their interface with it list
-it as a dependency and your mod manager installs it for you. It sits idle until one of those mods registers
-an app, and every developer tool inside it is off until you switch it on.
+Sideload adds no gameplay and no menu. Mods that build their interface with it list it as a dependency and your
+mod manager installs it for you. Every developer tool inside it is off until you switch it on.
+
+It adds one phone app, **Calls**, for mods that phone you: a ringtone made for a phone, the incoming call on the
+phone screen, a small side panel at the wheel so you keep driving, and the call history of each save.
 
 Installed by hand? `Sideload.dll` goes in `Mods/`. That is all of it - AngleSharp, Jint and Acornima are inside
 that one file.

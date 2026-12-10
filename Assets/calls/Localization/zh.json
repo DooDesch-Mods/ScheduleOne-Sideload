@@ -1,0 +1,23 @@
+{
+  "Recent": "最近通话",
+  "Ringtone": "铃声",
+  "No calls yet.": "暂无通话记录。",
+  "Volume": "音量",
+  "Incoming call": "来电",
+  "Decline": "拒接",
+  "Answer": "接听",
+  "Today": "今天",
+  "Yesterday": "昨天",
+  "{0} days ago": "{0}天前",
+  "Missed": "未接",
+  "Declined": "已拒接",
+  "Answered": "已接听",
+  "From a mod": "来自模组",
+  "Ringer off": "铃声已关闭",
+  "Ringer on": "铃声已开启",
+  "Calls show without a sound.": "来电仅显示，不响铃。",
+  "Marimba": "马林巴琴",
+  "Digital": "数码",
+  "Chime": "钟声",
+  "Retro": "复古"
+}

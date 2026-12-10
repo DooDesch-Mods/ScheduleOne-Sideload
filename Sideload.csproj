@@ -157,6 +157,11 @@
       <HintPath>$(GameManagedPath)/UnityEngine.ScreenCaptureModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- AudioClip and AudioSource, for the ringtones (Calls/Ringtones.cs). -->
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>$(GameManagedPath)/UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <!-- Texture2D.LoadImage, for an app's icon.png (Phone/AppIconSprite.cs). -->
     <Reference Include="UnityEngine.ImageConversionModule">
       <HintPath>$(GameManagedPath)/UnityEngine.ImageConversionModule.dll</HintPath>
@@ -204,6 +209,22 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets/warmup/index.html">
       <LogicalName>Sideload.Assets.warmup.index.html</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <!-- The Calls app (Calls/CallsApp.cs) and the call panel at the wheel (Calls/DrivePanel.cs). Every build. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets/calls/*">
+      <LogicalName>Sideload.Assets.calls.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Assets/calls/Localization/*.json">
+      <LogicalName>Sideload.Assets.calls.Localization.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Assets/callsdrive/*">
+      <LogicalName>Sideload.Assets.callsdrive.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Assets/callsdrive/Localization/*.json">
+      <LogicalName>Sideload.Assets.callsdrive.Localization.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
 

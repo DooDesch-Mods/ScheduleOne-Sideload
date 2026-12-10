@@ -1,0 +1,46 @@
+<link rel="stylesheet" href="app.css">
+
+<div class="screen">
+  <div class="tabs">
+    <button class="tab active" id="tab-recent" data-l10n>Recent</button>
+    <button class="tab" id="tab-ringtone" data-l10n>Ringtone</button>
+  </div>
+
+  <div class="pane" id="pane-recent">
+    <div class="list" id="history"></div>
+    <div class="empty" id="history-empty" data-l10n>No calls yet.</div>
+  </div>
+
+  <div class="pane hidden" id="pane-ringtone">
+    <div class="tones" id="tones"></div>
+    <div class="side">
+      <div class="label" data-l10n>Volume</div>
+      <div class="row volume">
+        <input type="range" id="volume" min="0" max="100" step="5" value="80">
+        <div class="readout" id="volume-out">80</div>
+      </div>
+      <button class="toggle" id="mute"></button>
+      <div class="hint" id="mute-hint"></div>
+    </div>
+  </div>
+
+  <div class="incoming hidden" id="incoming">
+    <div class="who">
+      <div class="avatar big" id="in-avatar"></div>
+      <div class="name" id="in-name"></div>
+      <div class="sub" data-l10n>Incoming call</div>
+    </div>
+    <div class="actions">
+      <div class="action">
+        <button class="round decline" id="decline"><img src="hangup.png"></button>
+        <div class="action-label" data-l10n>Decline</div>
+      </div>
+      <div class="action">
+        <button class="round answer" id="answer"><img src="answer.png"></button>
+        <div class="action-label" data-l10n>Answer</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>

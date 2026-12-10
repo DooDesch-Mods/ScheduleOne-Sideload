@@ -745,6 +745,17 @@ namespace Sideload.Script
             _host.MarkDirty();
             return on;
         }
+
+        /// <summary>`toggle(name, force)`: adds the class when force is true and removes it when false, as in a
+        /// browser. Only a real change marks the page dirty, so a render that sets every flag each time stays cheap.</summary>
+        public bool Toggle(string name, bool force)
+        {
+            bool has = _element.ClassList.Contains(name);
+            if (force == has) return force;
+            if (force) _element.ClassList.Add(name); else _element.ClassList.Remove(name);
+            _host.MarkDirty();
+            return force;
+        }
     }
 
     /// <summary>
