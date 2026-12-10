@@ -2,25 +2,25 @@
 
 <div class="app">
   <div class="view" id="view-recent">
-    <div class="topbar"><div class="title" data-l10n>Recent</div></div>
+    <div class="topbar">
+      <div class="title" data-l10n>Recent</div>
+      <div class="filter">
+        <button class="filter-item active" id="filter-all"><div class="filter-label" data-l10n>All</div></button>
+        <button class="filter-item" id="filter-missed"><div class="filter-label" data-l10n>Missed</div></button>
+      </div>
+    </div>
     <div class="list" id="history"></div>
     <div class="empty hidden" id="history-empty">
       <img class="empty-icon" src="nav-recent.png">
-      <div class="empty-text" data-l10n>No calls yet.</div>
+      <div class="empty-text" id="history-empty-text" data-l10n>No calls yet.</div>
     </div>
   </div>
 
   <div class="view hidden" id="view-tone">
     <div class="topbar"><div class="title" data-l10n>Ringtone</div></div>
     <div class="scroll">
-      <div class="tones" id="tones"></div>
-      <div class="section" data-l10n>Sound</div>
-      <div class="setting">
-        <img class="setting-icon" src="volume.png">
-        <input type="range" id="volume" min="0" max="100" step="5" value="80">
-        <div class="readout" id="volume-out">80</div>
-      </div>
-      <div class="modes">
+      <div class="section" data-l10n>When a call comes in</div>
+      <div class="card modes">
         <button class="mode" id="mode-ring">
           <img id="mode-ring-icon" src="mode-ring.png">
           <div class="mode-label" data-l10n>Ring</div>
@@ -35,12 +35,23 @@
         </button>
       </div>
       <div class="mode-hint" id="mode-hint"></div>
+
+      <div class="section" data-l10n>Volume</div>
+      <div class="card setting">
+        <img class="setting-icon" src="volume.png">
+        <input type="range" id="volume" min="0" max="100" step="5" value="80">
+        <div class="readout" id="volume-out">80</div>
+      </div>
+
+      <div class="section" data-l10n>Ringtones</div>
+      <div class="card tones" id="tones"></div>
     </div>
   </div>
 
   <div class="view hidden" id="view-detail">
     <div class="topbar detail-bar">
       <button class="back" id="back"><img src="back.png"></button>
+      <div class="bar-title" id="detail-bar-name"></div>
     </div>
     <div class="scroll">
       <div class="detail-head">
@@ -53,7 +64,8 @@
           </div>
         </div>
       </div>
-      <div class="transcript" id="transcript"></div>
+      <div class="section" id="transcript-label" data-l10n>Transcript</div>
+      <div class="card transcript" id="transcript"></div>
     </div>
   </div>
 

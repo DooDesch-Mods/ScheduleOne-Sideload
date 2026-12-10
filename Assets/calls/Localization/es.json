@@ -2,7 +2,6 @@
   "Recent": "Recientes",
   "Ringtone": "Tono de llamada",
   "No calls yet.": "Aún no hay llamadas.",
-  "Sound": "Sonido",
   "Ring": "Sonar",
   "Vibrate": "Vibrar",
   "Calls vibrate without a ringtone.": "Las llamadas vibran sin tono de llamada.",
@@ -23,5 +22,11 @@
   "Digital": "Digital",
   "Chime": "Campanillas",
   "Retro": "Retro",
-  "Wind Chime": "Campanas de viento"
+  "Wind Chime": "Campanas de viento",
+  "All": "Todas",
+  "No missed calls.": "No hay llamadas perdidas.",
+  "When a call comes in": "Al recibir una llamada",
+  "Volume": "Volumen",
+  "Ringtones": "Tonos",
+  "Transcript": "Transcripción"
 }

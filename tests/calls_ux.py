@@ -65,7 +65,11 @@ def main():
     base.phone(game, False)
     base.run(game, "callsring v0 -", until="ringtone '.*' plays|rings silently", wait_ms=6000)
     time.sleep(0.5)
-    check(bool(base.fresh(game, "sound 'vibrate' loaded from Sideload.Calls.vibrate.wav")), "the recorded vibration loads")
+    # The sound is built once per game, so another test in the same game may have logged the load already.
+    # Latest.log starts fresh with each launch, so reading all of it reads only this game.
+    with open(game.log_path(), "rb") as handle:
+        whole = handle.read().decode("utf-8", errors="replace")
+    check("sound 'vibrate' loaded from Sideload.Calls.vibrate.wav" in whole, "the recorded vibration loads")
     check(bool(base.fresh(game, "ringtone 'vibrate' plays")), "vibrate mode plays the buzz")
     base.run(game, "callsdecline", until=r"\[callsdecline\]")
     open_app(game)

@@ -115,6 +115,17 @@ def shot(game, out, name):
     return None
 
 
+def until(probe, ok, seconds=5.0):
+    """Polls probe() until ok(value) or the time is up; returns the last value. A raycast click lands on a later
+    frame, and under load that frame can be well after a fixed sleep."""
+    end = time.time() + seconds
+    value = probe()
+    while not ok(value) and time.time() < end:
+        time.sleep(0.25)
+        value = probe()
+    return value
+
+
 def phone(game, up):
     game.call("phone", {"open": up})
     time.sleep(1.0)
@@ -265,8 +276,9 @@ def main():
     check(heard >= 0, "an answered call keeps what was said (%d entries)" % len(history))
     if heard >= 0:
         print("    click call: %s" % game.click(APP, "#call-%d" % heard))
-        time.sleep(0.8)
-        bubbles = game.eval(APP, "document.querySelectorAll('#transcript .bubble').length")
+        want = str(len(history[heard]["lines"]))
+        bubbles = until(lambda: game.eval(APP, "document.querySelectorAll('#transcript .bubble').length"),
+                        lambda v: str(v).split(".")[0] == want)
         check(str(bubbles).split(".")[0] == str(len(history[heard]["lines"])), "tapping it shows the transcript (%s bubbles)" % bubbles)
         shot(game, a.out, "05b-transcript.png")
         run(game, "callsback", until=r"\[callsback\]")
@@ -284,13 +296,20 @@ def main():
     time.sleep(0.8)
     game.click(APP, "#nav-tone")
     time.sleep(0.6)
-    print("    click tone: %s" % game.click(APP, "#tone-windchime"))
-    time.sleep(1.0)
-    s = state(game)
-    check(s is not None and s["settings"]["ringtone"] == "windchime", "picking a tone stores it (%s)" % (s or {}).get("settings"))
+    # The settings are kept per install, so the tone to pick is one that is not set yet. The last tones sit low
+    # on the page, partly behind the bottom bar, until the page is scrolled to its end.
+    current = ((state(game) or {}).get("settings") or {}).get("ringtone")
+    pick = "marimba" if current == "windchime" else "windchime"
+    game.run("callsscroll 0", until=r"\[callsscroll\] \d+ area")
+    time.sleep(0.4)
+    print("    click tone: %s" % game.click(APP, "#tone-" + pick))
+    s = until(lambda: state(game), lambda v: v is not None and v["settings"]["ringtone"] == pick)
+    check(s is not None and s["settings"]["ringtone"] == pick, "picking a tone stores it (%s)" % (s or {}).get("settings"))
+    # The modes sit at the top of the settings; picking the last tone may have scrolled them out of view.
+    game.run("callsscroll 1", until=r"\[callsscroll\] \d+ area")
+    time.sleep(0.4)
     print("    click vibrate: %s" % game.click(APP, "#mode-vibrate"))
-    time.sleep(0.6)
-    s = state(game)
+    s = until(lambda: state(game), lambda v: v is not None and v["settings"].get("mode") == "vibrate")
     check(s is not None and s["settings"].get("mode") == "vibrate", "picking vibrate stores it (%s)" % (s or {}).get("settings"))
     shot(game, a.out, "06-ringtone.png")
     run(game, "callsring t6", until="ringtone '.*' plays|rings silently", wait_ms=6000)
@@ -298,8 +317,7 @@ def main():
     run(game, "callswithdraw t6", until="withdrawn")
     time.sleep(0.4)
     game.click(APP, "#mode-ring")
-    time.sleep(0.4)
-    s = state(game)
+    s = until(lambda: state(game), lambda v: v is not None and v["settings"].get("mode") == "ring")
     check(s is not None and s["settings"].get("mode") == "ring", "picking ring stores it")
     files = glob.glob(os.path.join(game.root, "UserData", "Sideload", "Calls", "history-*.tsv"))
     check(len(files) > 0, "the history is written per save (%s)" % (files[0] if files else "none"))

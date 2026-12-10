@@ -2,7 +2,6 @@
   "Recent": "履歴",
   "Ringtone": "着信音",
   "No calls yet.": "通話履歴はありません。",
-  "Sound": "サウンド",
   "Ring": "着信音",
   "Vibrate": "バイブ",
   "Calls vibrate without a ringtone.": "着信音を鳴らさずに振動します。",
@@ -23,5 +22,11 @@
   "Digital": "デジタル",
   "Chime": "チャイム",
   "Retro": "レトロ",
-  "Wind Chime": "ウィンドチャイム"
+  "Wind Chime": "ウィンドチャイム",
+  "All": "すべて",
+  "No missed calls.": "不在着信はありません。",
+  "When a call comes in": "着信時",
+  "Volume": "音量",
+  "Ringtones": "着信音",
+  "Transcript": "会話の記録"
 }
