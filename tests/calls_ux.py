@@ -74,6 +74,22 @@ def main():
     base.run(game, "callsdecline", until=r"\[callsdecline\]")
     open_app(game)
     print("    mode: %s" % game.eval(APP, "s1.call('calls.mode', 'ring')"))
+
+    # 1b. The Sideload tone is the embedded techno loop, in stereo, not the synthesised stand-in.
+    before = game.eval(APP, "JSON.parse(s1.call('calls.state')).settings.ringtone")
+    print("    tone: %s" % game.eval(APP, "s1.call('calls.ringtone', 'sideload')"))
+    base.phone(game, False)
+    base.run(game, "callsring r0 -", until="ringtone '.*' plays|rings silently", wait_ms=6000)
+    time.sleep(0.5)
+    with open(game.log_path(), "rb") as handle:
+        whole = handle.read().decode("utf-8", errors="replace")
+    check("sound 'sideload' loaded from Sideload.Calls.sideload.wav: 7.38 s at 48000 Hz, 2 channel(s)" in whole,
+          "the Sideload ringtone loads as a 7.38 s stereo loop")
+    check(bool(base.fresh(game, "ringtone 'sideload' plays")), "the Sideload ringtone plays on a call")
+    check("Sideload ringtone could not be loaded" not in whole, "the Sideload ringtone needs no stand-in")
+    base.run(game, "callsdecline", until=r"\[callsdecline\]")
+    open_app(game)
+    print("    tone back: %s" % game.eval(APP, "s1.call('calls.ringtone', '%s')" % before))
     base.phone(game, False)
 
     # 2. The phone key is explained in the key strip, with the label of the view it leads to.

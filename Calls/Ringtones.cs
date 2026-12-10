@@ -269,8 +269,22 @@ namespace Sideload.Calls
             return clip;
         }
 
-        /// <summary>Two rising four-note runs on a soft mallet, then a pause.</summary>
+        /// <summary>
+        /// Sideload's own tone: a four-bar techno loop on the Schedule I main theme's chords and its C - G - Eb motif,
+        /// by DooDesch, based on the main theme by TVGS (for use in Schedule I mods only). Embedded as
+        /// Calls/Sounds/sideload.wav and cut to loop seamlessly. When the resource cannot be read, the mallet runs
+        /// below stand in.
+        /// </summary>
         private static AudioClip BuildSideload()
+        {
+            AudioClip track = LoadWav("Sideload.Calls.sideload.wav", "sideload");
+            if (track != null) return track;
+            Core.Log?.Warning("the Sideload ringtone could not be loaded - the synthesised mallet runs play instead.");
+            return BuildMalletRuns();
+        }
+
+        /// <summary>The synthesised stand-in: two rising four-note runs on a soft mallet, then a pause.</summary>
+        private static AudioClip BuildMalletRuns()
         {
             var buf = new float[(int)(3.2f * Rate)];
             int[] run = { 7, 12, 16, 19 };   // E5 A5 C#6 E6, in semitones from A4
@@ -337,7 +351,7 @@ namespace Sideload.Calls
         }
 
         /// <summary>
-        /// Reads a 16-bit PCM mono WAV from the assembly's resources into a clip. Returns null, with a log line, for
+        /// Reads a 16-bit PCM WAV (mono or stereo) from the assembly's resources into a clip. Returns null, with a log line, for
         /// anything else.
         /// </summary>
         private static AudioClip LoadWav(string resource, string name)
@@ -365,9 +379,9 @@ namespace Sideload.Calls
                         reader.ReadInt16();
                         bits = reader.ReadInt16();
                         stream.Position += size - 16;
-                        if (format != 1 || channels != 1 || bits != 16)
+                        if (format != 1 || (channels != 1 && channels != 2) || bits != 16)
                         {
-                            Core.Log?.Warning($"'{resource}' must be 16-bit PCM mono (format {format}, {channels} channel(s), {bits} bit).");
+                            Core.Log?.Warning($"'{resource}' must be 16-bit PCM, mono or stereo (format {format}, {channels} channel(s), {bits} bit).");
                             return null;
                         }
                     }
@@ -377,9 +391,10 @@ namespace Sideload.Calls
                         int count = size / 2;
                         var buf = new float[count];
                         for (int i = 0; i < count; i++) buf[i] = reader.ReadInt16() / 32768f;
-                        AudioClip clip = AudioClip.Create("Sideload.Ringtone." + name, count, 1, rate, false);
+                        // Samples are interleaved; a clip counts frames, one sample per channel.
+                        AudioClip clip = AudioClip.Create("Sideload.Ringtone." + name, count / channels, channels, rate, false);
                         clip.SetData(buf, 0);
-                        Core.Log?.Msg($"sound '{name}' loaded from {resource}: {count / (float)rate:0.00} s at {rate} Hz.");
+                        Core.Log?.Msg($"sound '{name}' loaded from {resource}: {count / channels / (float)rate:0.00} s at {rate} Hz, {channels} channel(s).");
                         return clip;
                     }
                     else stream.Position += size + (size & 1);
