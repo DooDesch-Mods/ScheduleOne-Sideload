@@ -16,7 +16,7 @@ namespace Sideload.Calls
             CallStore.LoadSettings();
 
             Registry.RegisterApp(Id, L10n.T("Calls"), L10n.T("Calls"), "Sideload.Assets.calls", typeof(Core).Assembly);
-            Registry.DeclareOrientations(Id, "portrait");
+            Registry.DeclareOrientations(Id, "portrait,landscape");
             var reg = Registry.Find(Id);
             if (reg != null) reg.FirstOnHome = true;
             else Core.Log?.Warning("calls: the Calls app is not in the registry after registering - its icon goes last.");
@@ -28,7 +28,7 @@ namespace Sideload.Calls
             Script.Bridge.Handle(Id, "calls.preview", (_, arg) => Ringtones.Preview(arg, CallStore.Volume) ? "ok" : "no such tone");
             Script.Bridge.Handle(Id, "calls.ringtone", (_, arg) => SetRingtone(arg));
             Script.Bridge.Handle(Id, "calls.volume", (_, arg) => SetVolume(arg));
-            Script.Bridge.Handle(Id, "calls.muted", (_, arg) => SetMuted(arg));
+            Script.Bridge.Handle(Id, "calls.mode", (_, arg) => SetMode(arg));
         }
 
         private static string SetRingtone(string id)
@@ -51,10 +51,15 @@ namespace Sideload.Calls
             return "ok";
         }
 
-        private static string SetMuted(string value)
+        /// <summary>Ring, vibrate or silent. A ringing call switches over on the next frame; picking vibrate lets the
+        /// player hear the buzz once.</summary>
+        private static string SetMode(string value)
         {
-            CallStore.Muted = string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
-            if (CallStore.Muted) Ringtones.Stop();
+            string mode = (value ?? "").Trim().ToLowerInvariant();
+            if (!CallStore.IsMode(mode)) { Core.Log?.Warning($"calls: the page sent the unknown mode '{value}'."); return "no such mode"; }
+            CallStore.Mode = mode;
+            Ringtones.Stop();
+            if (mode == "vibrate") Ringtones.Preview(Ringtones.BuzzId, CallStore.Volume);
             CallStore.SaveSettings();
             return "ok";
         }

@@ -7,6 +7,9 @@ let view = 'recent';      // recent, tone, detail
 let detail = -1;          // index into state.history while view is detail
 let breathe = false;
 let breatheTimer = null;
+let incomingShown = false;
+
+const MODES = ['ring', 'vibrate', 'silent'];
 
 const $ = (id) => document.getElementById(id);
 
@@ -55,11 +58,31 @@ function outcomeIcon(outcome) {
   return 'out-answered.png';
 }
 
+// ------------------------------------------------------------- animation --
+
+// Starts an element in its "before" class and lets the stylesheet's transition carry it to its resting state.
+// The class has to be on screen for a frame first, hence the timeout.
+function settle(node, cls, delay) {
+  node.classList.add(cls);
+  setTimeout(() => node.classList.remove(cls), 40 + (delay || 0));
+}
+
+// Rows and bubbles come in one after another; past the first few they arrive together so a long list is not slow.
+function stagger(nodes) {
+  nodes.forEach((n, i) => settle(n, 'pre', Math.min(i, 6) * 55));
+}
+
 // ------------------------------------------------------------------ views --
 
-function show(next) {
+function show(next, fromLeft) {
+  if (next === view) return;
   view = next;
   renderViews();
+  const page = $('view-' + view);
+  page.classList.toggle('from-left', !!fromLeft);
+  settle(page, 'enter');
+  if (view === 'recent') stagger(Array.from($('history').children));
+  if (view === 'detail') stagger(Array.from($('transcript').children));
 }
 
 function renderViews() {
@@ -80,7 +103,7 @@ function renderHistory() {
   $('history-empty').classList.toggle('hidden', entries.length > 0);
   list.classList.toggle('hidden', entries.length === 0);
   entries.forEach((e, i) => {
-    const row = el('button', 'call');
+    const row = el('button', 'call rise');
     row.id = 'call-' + i;
     const pic = el('div', 'avatar');
     fillAvatar(pic, e.picture, e.caller);
@@ -103,7 +126,7 @@ function renderHistory() {
 
 function renderDetail() {
   const e = (state.history || [])[detail];
-  if (!e) { if (view === 'detail') show('recent'); return; }
+  if (!e) { if (view === 'detail') show('recent', true); return; }
   fillAvatar($('detail-avatar'), e.picture, e.caller);
   $('detail-name').textContent = e.caller;
   $('detail-icon').setAttribute('src', outcomeIcon(e.outcome));
@@ -113,10 +136,10 @@ function renderDetail() {
   box.replaceChildren();
   const lines = e.lines || [];
   if (lines.length === 0) {
-    box.appendChild(el('div', 'unheard', t('This call was not answered.')));
+    box.appendChild(el('div', 'unheard rise', t('This call was not answered.')));
     return;
   }
-  for (const line of lines) box.appendChild(el('div', 'bubble', line));
+  for (const line of lines) box.appendChild(el('div', 'bubble rise', line));
 }
 
 function renderTones() {
@@ -144,27 +167,35 @@ function renderTones() {
   $('volume').value = volume;
   $('volume-out').textContent = String(volume);
 
-  const muted = !!state.settings.muted;
-  $('switch').classList.toggle('on', muted);
-  $('mute-hint').textContent = muted ? t('Calls show without a sound.') : '';
+  const mode = MODES.indexOf(state.settings.mode) >= 0 ? state.settings.mode : 'ring';
+  for (const m of MODES) {
+    $('mode-' + m).classList.toggle('active', m === mode);
+    $('mode-' + m + '-icon').setAttribute('src', m === mode ? 'mode-' + m + '-on.png' : 'mode-' + m + '.png');
+  }
+  $('mode-hint').textContent = mode === 'vibrate' ? t('Calls vibrate without a ringtone.')
+                             : mode === 'silent' ? t('Calls show without a sound.') : '';
 }
 
 function renderIncoming() {
   const call = state.ringing;
-  $('incoming').classList.toggle('hidden', !call);
-  if (!call) { stopBreathing(); return; }
+  const box = $('incoming');
+  box.classList.toggle('hidden', !call);
+  if (!call) { incomingShown = false; stopBreathing(); return; }
   fillAvatar($('in-avatar'), call.picture, call.caller);
   $('in-name').textContent = call.caller;
+  if (!incomingShown) { incomingShown = true; settle(box, 'pre'); }
   startBreathing();
 }
 
-// The rings around the portrait swell and settle while the phone rings; the transition in app.css does the motion.
+// While the phone rings the rings around the portrait swell and settle and the answer button lifts a little; the
+// transitions in app.css do the motion.
 function startBreathing() {
   if (breatheTimer != null) return;
   breatheTimer = setInterval(() => {
     breathe = !breathe;
     $('ring-outer').classList.toggle('out', breathe);
     $('ring-inner').classList.toggle('out', breathe);
+    $('answer').classList.toggle('nudge', breathe);
   }, 1300);
 }
 
@@ -192,7 +223,15 @@ function refresh() {
 
 $('nav-recent').addEventListener('click', () => show('recent'));
 $('nav-tone').addEventListener('click', () => show('tone'));
-$('back').addEventListener('click', () => show('recent'));
+$('back').addEventListener('click', () => show('recent', true));
+
+// Right click and Escape: out of a call's transcript they go back to the list, as on a phone. Anywhere else the
+// phone closes the app as usual.
+document.body.addEventListener('back', (e) => {
+  if (view !== 'detail') return;
+  e.preventDefault();
+  show('recent', true);
+});
 
 $('answer').addEventListener('click', () => {
   const answer = s1.call('calls.answer');
@@ -209,10 +248,13 @@ $('volume').addEventListener('change', () => {
   s1.call('calls.preview', state.settings.ringtone);
   refresh();
 });
-$('mute').addEventListener('click', () => {
-  s1.call('calls.muted', state.settings.muted ? 'false' : 'true');
-  refresh();
-});
+for (const m of MODES) {
+  $('mode-' + m).addEventListener('click', () => {
+    const answer = s1.call('calls.mode', m);
+    if (answer !== 'ok') console.warn('calls: mode refused: ' + answer);
+    refresh();
+  });
+}
 
 s1.on('calls.changed', (payload) => {
   try { state = JSON.parse(payload); }
@@ -221,3 +263,4 @@ s1.on('calls.changed', (payload) => {
 });
 
 refresh();
+stagger(Array.from($('history').children));

@@ -31,7 +31,11 @@ namespace Sideload.Calls
 
         internal static string Ringtone = Ringtones.DefaultId;
         internal static float Volume = 0.8f;
-        internal static bool Muted;
+        /// <summary>How a call announces itself: "ring" (the ringtone), "vibrate" (a buzz only) or "silent".</summary>
+        internal static string Mode = "ring";
+        internal static bool Muted => Mode == "silent";
+
+        internal static bool IsMode(string mode) => mode == "ring" || mode == "vibrate" || mode == "silent";
 
         private static readonly List<Entry> _history = new List<Entry>();
         private static string _historyFile;
@@ -54,8 +58,9 @@ namespace Sideload.Calls
                 if (map.TryGetValue("ringtone", out string tone) && !string.IsNullOrWhiteSpace(tone)) Ringtone = tone;
                 if (map.TryGetValue("volume", out string vol) && float.TryParse(vol, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v))
                     Volume = Math.Max(0f, Math.Min(1f, v));
-                if (map.TryGetValue("muted", out string muted)) Muted = muted == "true";
-                Core.Log?.Msg($"calls: settings loaded (ringtone {Ringtone}, volume {Volume:0.##}, muted {Muted}).");
+                if (map.TryGetValue("mode", out string mode) && IsMode(mode)) Mode = mode;
+                else if (map.TryGetValue("muted", out string muted) && muted == "true") Mode = "silent";
+                Core.Log?.Msg($"calls: settings loaded (ringtone {Ringtone}, volume {Volume:0.##}, mode {Mode}).");
             }
             catch (Exception e)
             {
@@ -72,10 +77,10 @@ namespace Sideload.Calls
                 {
                     ["ringtone"] = Ringtone,
                     ["volume"] = Volume.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
-                    ["muted"] = Muted ? "true" : "false",
+                    ["mode"] = Mode,
                 };
                 File.WriteAllText(SettingsFile, Script.MiniJson.WriteObject(map));
-                Core.Log?.Msg($"calls: settings saved (ringtone {Ringtone}, volume {Volume:0.##}, muted {Muted}).");
+                Core.Log?.Msg($"calls: settings saved (ringtone {Ringtone}, volume {Volume:0.##}, mode {Mode}).");
             }
             catch (Exception e)
             {

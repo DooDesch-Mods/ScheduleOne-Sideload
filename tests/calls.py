@@ -14,6 +14,7 @@ Reports PASS or FAIL per check and exits 1 when one failed.
 import argparse
 import glob
 import json
+import re
 import os
 import shutil
 import sys
@@ -73,8 +74,17 @@ def mark_start(game):
 def has(found, text):    return any(text in l for l in found)
 
 
-def state(game):
-    # Through the page first: with transcripts in the history the state outgrows a log line.
+def camera(game):
+    """(in vehicle, camera-to-player distance) from the callscar cam probe, or None."""
+    found = lines_of(game.run("callscar cam", until=r"\[callscar\] cam"))
+    for l in found:
+        m = re.search(r"in vehicle (True|False).*apart ([0-9.]+) m", l)
+        if m:
+            return (m.group(1) == "True", float(m.group(2)))
+    return None
+
+
+def state(game):    # Through the page first: with transcripts in the history the state outgrows a log line.
     try:
         raw = game.eval(APP, "s1.call('calls.state')")
         if isinstance(raw, str) and raw.startswith("{"):
@@ -198,6 +208,36 @@ def main():
         heard = bool(fresh(game, "heard 't4' out"))
     check(heard, "the side panel reaches the last line by itself")
 
+    # 9b. In a real car: the phone key three times (side, middle, side) must leave the driver's camera alone, and
+    #     getting out moves the call to the game's call screen.
+    run(game, "spawnvehicle shitbox", until="spawn|Spawn|vehicle", wait_ms=6000)
+    time.sleep(2.0)
+    run(game, "callscar enter", until=r"\[callscar\]")
+    time.sleep(2.5)
+    before = camera(game)
+    check(before is not None and before[0], "the player sits in the test car (%s)" % (before,))
+    run(game, "callsring t7", until="rings")
+    time.sleep(0.5)
+    run(game, "callsanswer", until=r"\[callsanswer\]")
+    time.sleep(1.5)
+    check(bool(fresh(game, "'t7' answered at the wheel")), "a call answered in the car plays in the small dialog")
+    for i in range(3):
+        run(game, "callsview", until=r"\[callsview\]")
+        time.sleep(0.8)
+        if i == 0:
+            shot(game, a.out, "04b-car-middle.png")
+    check(len(fresh(game, "'t7' moves to the middle in the car")) >= 2 and len(fresh(game, "'t7' moves to the small dialog in the car")) >= 1,
+          "the phone key moves the call between side and middle in the car")
+    check(not fresh(game, "'t7' is on the call screen"), "the game's call screen never opens in the car")
+    after = camera(game)
+    check(before is not None and after is not None and after[0] and abs(after[1] - before[1]) < 0.3,
+          "the driver's camera stays where it was (%s -> %s)" % (before, after))
+    run(game, "callscar exit", until=r"\[callscar\]")
+    time.sleep(2.0)
+    check(bool(fresh(game, "the player left the car during 't7'")), "getting out moves the call to the call screen")
+    run(game, "callshangup", until=r"\[callshangup\]")
+    run(game, "callswithdraw t7", until="withdrawn|refused")
+    time.sleep(0.5)
     # 10. Withdrawn while ringing.
     run(game, "callsring t5", until="rings")
     run(game, "callswithdraw t5", until="withdrawn")
@@ -226,15 +266,38 @@ def main():
         bubbles = game.eval(APP, "document.querySelectorAll('#transcript .bubble').length")
         check(str(bubbles).split(".")[0] == str(len(history[heard]["lines"])), "tapping it shows the transcript (%s bubbles)" % bubbles)
         shot(game, a.out, "05b-transcript.png")
-        game.click(APP, "#back")
+        run(game, "callsback", until=r"\[callsback\]")
         time.sleep(0.6)
+        check(bool(fresh(game, "[callsback] done - the Calls app is still open")), "right click in the transcript keeps the app open")
+        check(game.eval(APP, "view") == "recent", "right click in the transcript goes back to the list")
+    check(s is not None and (s.get("ringtones") or [{}])[0].get("id") == "marimba", "Marimba is the first and default tone")
+
+    # Turned with Q/E: the app declares landscape too.
+    game.eval(APP, "s1.setOrientation('landscape')")
+    time.sleep(1.0)
+    check(game.eval(APP, "s1.orientation") == "landscape", "the app turns to landscape")
+    shot(game, a.out, "05c-landscape.png")
+    game.eval(APP, "s1.setOrientation('portrait')")
+    time.sleep(0.8)
     game.click(APP, "#nav-tone")
     time.sleep(0.6)
     print("    click tone: %s" % game.click(APP, "#tone-windchime"))
     time.sleep(1.0)
     s = state(game)
     check(s is not None and s["settings"]["ringtone"] == "windchime", "picking a tone stores it (%s)" % (s or {}).get("settings"))
+    print("    click vibrate: %s" % game.click(APP, "#mode-vibrate"))
+    time.sleep(0.6)
+    s = state(game)
+    check(s is not None and s["settings"].get("mode") == "vibrate", "picking vibrate stores it (%s)" % (s or {}).get("settings"))
     shot(game, a.out, "06-ringtone.png")
+    run(game, "callsring t6", until="ringtone '.*' plays|rings silently", wait_ms=6000)
+    check(bool(fresh(game, "ringtone 'vibrate' plays")), "a call in vibrate mode buzzes instead of ringing")
+    run(game, "callswithdraw t6", until="withdrawn")
+    time.sleep(0.4)
+    game.click(APP, "#mode-ring")
+    time.sleep(0.4)
+    s = state(game)
+    check(s is not None and s["settings"].get("mode") == "ring", "picking ring stores it")
     files = glob.glob(os.path.join(game.root, "UserData", "Sideload", "Calls", "history-*.tsv"))
     check(len(files) > 0, "the history is written per save (%s)" % (files[0] if files else "none"))
     phone(game, False)

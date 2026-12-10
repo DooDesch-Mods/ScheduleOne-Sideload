@@ -20,13 +20,21 @@
         <input type="range" id="volume" min="0" max="100" step="5" value="80">
         <div class="readout" id="volume-out">80</div>
       </div>
-      <button class="setting toggle-row" id="mute">
-        <div class="setting-text">
-          <div class="setting-label" data-l10n>Silent</div>
-          <div class="setting-hint" id="mute-hint"></div>
-        </div>
-        <div class="switch" id="switch"><div class="thumb"></div></div>
-      </button>
+      <div class="modes">
+        <button class="mode" id="mode-ring">
+          <img id="mode-ring-icon" src="mode-ring.png">
+          <div class="mode-label" data-l10n>Ring</div>
+        </button>
+        <button class="mode" id="mode-vibrate">
+          <img id="mode-vibrate-icon" src="mode-vibrate.png">
+          <div class="mode-label" data-l10n>Vibrate</div>
+        </button>
+        <button class="mode" id="mode-silent">
+          <img id="mode-silent-icon" src="mode-silent.png">
+          <div class="mode-label" data-l10n>Silent</div>
+        </button>
+      </div>
+      <div class="mode-hint" id="mode-hint"></div>
     </div>
   </div>
 
@@ -37,10 +45,12 @@
     <div class="scroll">
       <div class="detail-head">
         <div class="avatar large" id="detail-avatar"></div>
-        <div class="detail-name" id="detail-name"></div>
-        <div class="detail-meta">
-          <img class="meta-icon" id="detail-icon" src="out-answered.png">
-          <div class="meta-text" id="detail-meta"></div>
+        <div class="detail-text">
+          <div class="detail-name" id="detail-name"></div>
+          <div class="detail-meta">
+            <img class="meta-icon" id="detail-icon" src="out-answered.png">
+            <div class="meta-text" id="detail-meta"></div>
+          </div>
         </div>
       </div>
       <div class="transcript" id="transcript"></div>

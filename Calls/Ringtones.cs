@@ -15,7 +15,11 @@ namespace Sideload.Calls
     /// </summary>
     internal static class Ringtones
     {
-        internal const string DefaultId = "sideload";
+        internal const string DefaultId = "marimba";
+
+        /// <summary>The vibration buzz. Not in the list the player picks from: it plays in the vibrate mode.</summary>
+        internal const string BuzzId = "vibrate";
+        private static readonly Tone Buzz = new Tone { Id = BuzzId, Name = "Vibrate", Build = BuildBuzz, Source = "Sideload" };
         private const int Rate = 44100;
 
         internal sealed class Tone
@@ -29,8 +33,8 @@ namespace Sideload.Calls
 
         private static readonly List<Tone> _tones = new List<Tone>
         {
-            new Tone { Id = DefaultId, Name = "Sideload", Build = BuildSideload, Source = "Sideload" },
-            new Tone { Id = "marimba", Name = "Marimba", Build = BuildMarimba, Source = "Sideload" },
+            new Tone { Id = DefaultId, Name = "Marimba", Build = BuildMarimba, Source = "Sideload" },
+            new Tone { Id = "sideload", Name = "Sideload", Build = BuildSideload, Source = "Sideload" },
             new Tone { Id = "digital", Name = "Digital", Build = BuildDigital, Source = "Sideload" },
             new Tone { Id = "chime", Name = "Chime", Build = BuildChime, Source = "Sideload" },
             new Tone { Id = "retro", Name = "Retro", Build = BuildRetro, Source = "Sideload" },
@@ -103,7 +107,7 @@ namespace Sideload.Calls
         internal static void Play(string id, float volume)
         {
             _volume = Mathf.Clamp01(volume);
-            Tone tone = Find(id) ?? Find(DefaultId);
+            Tone tone = id == BuzzId ? Buzz : Find(id) ?? Find(DefaultId);
             if (_playing == tone.Id && _speaker != null && _speaker.isPlaying) { ApplyVolume(); return; }
 
             AudioClip clip = ClipOf(tone);
@@ -124,7 +128,7 @@ namespace Sideload.Calls
         /// <summary>One pass of a tone, for choosing it in the settings. A ringing call takes the speaker back.</summary>
         internal static bool Preview(string id, float volume)
         {
-            Tone tone = Find(id);
+            Tone tone = id == BuzzId ? Buzz : Find(id);
             if (tone == null) { Core.Log?.Warning($"ringtone preview: no tone '{id}'."); return false; }
             AudioClip clip = ClipOf(tone);
             AudioSource speaker = Speaker();
@@ -265,7 +269,7 @@ namespace Sideload.Calls
             return clip;
         }
 
-        /// <summary>The default: two rising four-note runs on a soft mallet, then a pause.</summary>
+        /// <summary>Two rising four-note runs on a soft mallet, then a pause.</summary>
         private static AudioClip BuildSideload()
         {
             var buf = new float[(int)(3.2f * Rate)];
@@ -276,7 +280,7 @@ namespace Sideload.Calls
             return Finish("sideload", buf);
         }
 
-        /// <summary>A rocking two-bar figure, warmer and lower than the default.</summary>
+        /// <summary>The default: a rocking two-bar figure on a warm mallet.</summary>
         private static AudioClip BuildMarimba()
         {
             var buf = new float[(int)(3.0f * Rate)];
@@ -319,22 +323,53 @@ namespace Sideload.Calls
             return Finish("retro", buf);
         }
 
-        /// <summary>Tubes of a wind chime on a pentatonic scale, struck in a loose, unhurried cluster and left to ring.
-        /// The order comes from a fixed seed, so the tone is the same on every machine.</summary>
-        private static AudioClip BuildWindChime()
+        /// <summary>A phone vibrating on a hard surface: two buzzes of the motor, then a pause. The motor is a low
+        /// tone with a clipped, rattling edge; a fast flutter on top is the case knocking against the table.</summary>
+        private static AudioClip BuildBuzz()
         {
-            var buf = new float[(int)(4.4f * Rate)];
-            int[] scale = { 3, 5, 7, 10, 12, 15, 17, 19 };   // C5 D5 E5 G5 A5 C6 D6 E6
-            var random = new System.Random(7);
-            float at = 0f;
-            for (int n = 0; n < 9; n++)
-            {
-                Tube(buf, at, Note(scale[random.Next(scale.Length)]), 0.55f + 0.45f * (float)random.NextDouble());
-                at += 0.12f + 0.2f * (float)random.NextDouble();
-            }
-            return Finish("windchime", buf);
+            var buf = new float[(int)(2.2f * Rate)];
+            Motor(buf, 0f, 0.42f);
+            Motor(buf, 0.62f, 0.42f);
+            return Finish("vibrate", buf);
         }
 
+        private static void Motor(float[] buf, float start, float length)
+        {
+            int from = (int)(start * Rate);
+            int count = (int)(length * Rate);
+            for (int i = 0; i < count && from + i < buf.Length; i++)
+            {
+                float t = i / (float)Rate;
+                float edge = Mathf.Min(1f, Mathf.Min(t, length - t) / 0.025f);
+                float freq = 158f + 6f * Mathf.Sin(2f * Mathf.PI * 3f * t);
+                float phase = 2f * Mathf.PI * freq * t;
+                float body = Mathf.Clamp(Mathf.Sin(phase) * 2.2f, -1f, 1f) * 0.55f + 0.3f * Mathf.Sin(phase * 2f) + 0.12f * Mathf.Sin(phase * 3.01f);
+                float flutter = 0.72f + 0.28f * Mathf.Sin(2f * Mathf.PI * 31f * t);
+                buf[from + i] += edge * flutter * body;
+            }
+        }
+
+        /// <summary>A phone melody played on chime tubes: a bright pentatonic phrase that climbs, answers itself one
+        /// step lower and settles on a held chord, with a soft echo under every strike.</summary>
+        private static AudioClip BuildWindChime()
+        {
+            var buf = new float[(int)(4.0f * Rate)];
+            const float step = 0.15f;
+            // Semitones from A4; -100 is a rest. C6 E6 G6 E6 D6 G5 | A5 C6 E6 C6 D6 . | held C6 + E6 + G6
+            int[] phrase = { 15, 19, 22, 19, 17, 10, -100, 12, 15, 19, 15, 17, -100, -100 };
+            for (int n = 0; n < phrase.Length; n++)
+            {
+                if (phrase[n] < -50) continue;
+                float gain = n % 2 == 0 ? 1f : 0.78f;
+                Tube(buf, n * step, Note(phrase[n]), gain);
+                Tube(buf, n * step + 0.09f, Note(phrase[n] + 12), gain * 0.18f);
+            }
+            float end = phrase.Length * step;
+            Tube(buf, end, Note(15), 0.8f);
+            Tube(buf, end + 0.03f, Note(19), 0.6f);
+            Tube(buf, end + 0.06f, Note(22), 0.5f);
+            return Finish("windchime", buf);
+        }
         /// <summary>A chime tube: the partials of a bar free at both ends (1, 2.76, 5.40, 8.93), a long shimmering
         /// fundamental and quick upper partials, and a slight beat between two close copies of the fundamental.</summary>
         private static void Tube(float[] buf, float start, float freq, float gain)

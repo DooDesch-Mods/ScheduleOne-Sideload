@@ -9,14 +9,18 @@ namespace Sideload.Calls
     /// <summary>
     /// The call at the wheel: the game's own call dialog, copied, shrunk and moved to the left edge of the screen.
     ///
-    /// The game's call screen itself cannot stay open in a car: it pushes a UI state that takes the steering, the
-    /// camera and the cursor. The copy is plain uGUI on a canvas without a raycaster, so every key still goes to the
+    /// The game's call screen itself cannot open in a car: it pushes a UI state that takes the steering and the cursor,
+    /// and closing it ends the camera's transform override, which drops the driver's camera to the road. In the car
+    /// the phone key therefore moves this copy between the left edge and the middle of the screen instead. The copy is plain uGUI on a canvas without a raycaster, so every key still goes to the
     /// vehicle. It shows the same portrait, name and text as the original, and its lines move on by themselves after
     /// their reading time (CallCenter.LineSeconds) instead of waiting for a key.
     /// </summary>
     internal static class DrivePanel
     {
         private const float Scale = 0.62f;
+        private const float MoveSeconds = 0.25f;
+        private static readonly Vector2 SidePosition = new Vector2(36f, 90f);
+        private static readonly Vector2 MiddlePosition = new Vector2(0f, 60f);
         private const float SecondsPerChar = 0.015f;   // the game's own typewriter speed (CallInterface.TimePerChar)
 
         private static GameObject _root;
@@ -27,6 +31,17 @@ namespace Sideload.Calls
         private static CallInterface _source;
         private static float _rollStart;
         private static int _length;
+        private static bool _centered;
+        private static float _blend;   // 0 at the left edge, 1 in the middle
+
+        internal static bool IsCentered => _centered;
+
+        /// <summary>Moves the dialog to the middle (full size) or back to the left edge, with a short glide.</summary>
+        internal static void SetCentered(bool centered, bool instant = false)
+        {
+            _centered = centered;
+            if (instant) { _blend = centered ? 1f : 0f; Place(); }
+        }
 
         internal static bool IsShown => _root != null && _root.activeSelf;
 
@@ -70,6 +85,12 @@ namespace Sideload.Calls
         internal static void Tick()
         {
             if (!IsShown || _text == null) return;
+            float target = _centered ? 1f : 0f;
+            if (_blend != target)
+            {
+                _blend = Mathf.MoveTowards(_blend, target, Time.unscaledDeltaTime / MoveSeconds);
+                Place();
+            }
             int visible = Mathf.Min(_length, (int)((Time.time - _rollStart) / SecondsPerChar));
             if (_text.maxVisibleCharacters != visible) _text.maxVisibleCharacters = visible;
         }
@@ -77,6 +98,27 @@ namespace Sideload.Calls
         internal static void Hide()
         {
             if (_root != null && _root.activeSelf) _root.SetActive(false);
+            SetCentered(false, true);
+        }
+
+        /// <summary>
+        /// Puts the dialog between the left edge and the middle. Both ends are expressed from the centre of the canvas,
+        /// so one eased value can carry position and size together.
+        /// </summary>
+        private static void Place()
+        {
+            if (_bubble == null || _root == null) return;
+            var canvas = _root.GetComponent<RectTransform>();
+            float width = canvas != null ? canvas.rect.width : 1920f;
+            Vector2 size = _bubble.rect.size;
+            float t = Mathf.SmoothStep(0f, 1f, _blend);
+            var side = new Vector2(-width / 2f + SidePosition.x + size.x * Scale / 2f, SidePosition.y);
+            float scale = Mathf.Lerp(Scale, 1f, t);
+            _bubble.anchorMin = new Vector2(0.5f, 0.5f);
+            _bubble.anchorMax = new Vector2(0.5f, 0.5f);
+            _bubble.pivot = new Vector2(0.5f, 0.5f);
+            _bubble.anchoredPosition = Vector2.Lerp(side, MiddlePosition, t);
+            _bubble.localScale = new Vector3(scale, scale, 1f);
         }
 
         private static bool Build()
@@ -135,11 +177,11 @@ namespace Sideload.Calls
                 group.blocksRaycasts = false;
             }
 
-            _bubble.anchorMin = new Vector2(0f, 0.5f);
-            _bubble.anchorMax = new Vector2(0f, 0.5f);
-            _bubble.pivot = new Vector2(0f, 0.5f);
-            _bubble.anchoredPosition = new Vector2(36f, 90f);
-            _bubble.localScale = new Vector3(Scale, Scale, 1f);
+            _bubble.anchorMin = new Vector2(0.5f, 0.5f);
+            _bubble.anchorMax = new Vector2(0.5f, 0.5f);
+            _bubble.pivot = new Vector2(0.5f, 0.5f);
+            _blend = 0f;
+            Place();
 
             if (_picture == null || _name == null || _text == null)
                 Core.Log?.Warning($"calls: the copied call dialog lacks a part (picture {_picture != null}, name {_name != null}, text {_text != null}) - it shows what it has.");

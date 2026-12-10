@@ -258,6 +258,17 @@ namespace Sideload.Calls
             Call call = Current;
             if (call == null || call.State != State.Talking) { Core.Log?.Msg("calls: the phone key toggles nothing - no call is running."); return; }
 
+            Player me = Player.Local;
+            if (call.Drive && me != null && me.IsInVehicle)
+            {
+                // In the car the game's call screen must not open (see DrivePanel): the copy moves instead.
+                bool middle = !DrivePanel.IsCentered;
+                DrivePanel.SetCentered(middle);
+                Core.Log?.Msg($"calls: '{call.Id}' moves to the {(middle ? "middle" : "small dialog")} in the car.");
+                Changed();
+                return;
+            }
+
             if (call.Drive)
             {
                 DrivePanel.Hide();
@@ -378,7 +389,8 @@ namespace Sideload.Calls
             bool onScreen = Registry.IsOnScreen(CallsApp.Id);
             ShowCard(call, !onScreen);
 
-            if (CallStore.Muted) { if (Ringtones.IsPlaying) Ringtones.Stop(); }
+            if (CallStore.Mode == "silent") { if (Ringtones.IsPlaying) Ringtones.Stop(); }
+            else if (CallStore.Mode == "vibrate") Ringtones.Play(Ringtones.BuzzId, CallStore.Volume);
             else Ringtones.Play(CallStore.Ringtone, CallStore.Volume);
         }
 
@@ -638,7 +650,8 @@ namespace Sideload.Calls
 
             sb.Append(",\"settings\":{\"ringtone\":"); Json.Str(sb, CallStore.Ringtone);
             sb.Append(",\"volume\":").Append(CallStore.Volume.ToString("0.###", CultureInfo.InvariantCulture));
-            sb.Append(",\"muted\":").Append(CallStore.Muted ? "true" : "false").Append('}');
+            sb.Append(",\"muted\":").Append(CallStore.Muted ? "true" : "false");
+            sb.Append(",\"mode\":\"").Append(CallStore.Mode).Append("\"}");
 
             sb.Append(",\"ringtones\":[");
             for (int i = 0; i < Ringtones.All.Count; i++)
