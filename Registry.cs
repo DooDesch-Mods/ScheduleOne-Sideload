@@ -63,6 +63,12 @@ namespace Sideload
         /// </summary>
         internal bool Iconless;
 
+        /// <summary>
+        /// Puts the icon in front of the game's own apps instead of after them. Only Sideload's Calls app sets it:
+        /// the phone's dialler belongs in the first slot, and a mod API for it would let every app claim that slot.
+        /// </summary>
+        internal bool FirstOnHome;
+
         /// <summary>Raised when a live app turns. True when it was turned on request (<see cref="Registry.SetOrientation"/>),
         /// false when its mod declared a different default after the app was already spawned.</summary>
         internal Action<bool> OrientationChanged;

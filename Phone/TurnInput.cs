@@ -56,8 +56,13 @@ namespace Sideload.Phone
         {
             IReadOnlyList<PhoneAppHost> hosts = HomeScreenPatch.Hosts;
 
+            // IsShowing, not IsOpen: an app stays the phone's active app with the phone in the pocket, and the game's
+            // call screen covers the phone without closing it. Neither case may show the hint or take the rotate keys.
+            if (Il2CppScheduleOne.DevUtilities.Singleton<Il2CppScheduleOne.UI.Phone.CallInterface>.InstanceExists
+                && Il2CppScheduleOne.DevUtilities.Singleton<Il2CppScheduleOne.UI.Phone.CallInterface>.Instance.IsOpen) return null;
+
             for (int i = 0; i < hosts.Count; i++)
-                if (hosts[i].IsOpen && hosts[i].CanTurn) return hosts[i];
+                if (hosts[i].IsShowing && hosts[i].CanTurn) return hosts[i];
 
             return null;
         }

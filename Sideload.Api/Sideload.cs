@@ -73,6 +73,10 @@ namespace Sideload.Api
         private static Action<string> _reloadApp;
         private static Action<string> _unregisterApp;
         private static Action<string, string> _allowGameWrites;
+        private static Func<string, string, string, object, string[], string, Action<string>, Assembly, bool> _ringCall;
+        private static Action<string, string> _withdrawCall;
+        private static Func<string, string> _callState;
+        private static Func<string, string, object, Assembly, bool> _registerRingtone;
 
         /// <summary>True only when the Sideload host is installed AND bound. You rarely need this - the API is a safe
         /// no-op when absent; use it to decide whether to build a fallback UI instead.</summary>
@@ -174,6 +178,21 @@ namespace Sideload.Api
 
         internal static void AllowGameWrites(string appId, string scope) => _allowGameWrites?.Invoke(appId, scope);
 
+        internal static bool RingCall(string id, string caller, string npcId, object picture, string[] lines, string options,
+                                      Action<string> onEvent, Assembly source) =>
+            _ringCall != null && _ringCall(id, caller, npcId, picture, lines, options, onEvent, source);
+
+        internal static void WithdrawCall(string id, string reason) => _withdrawCall?.Invoke(id, reason);
+
+        internal static string CallStateOf(string id) => _callState != null ? _callState(id) : "none";
+
+        internal static bool RegisterRingtone(string id, string name, object clip, Assembly source) =>
+            _registerRingtone != null && _registerRingtone(id, name, clip, source);
+
+        /// <summary>Whether the installed host can ring the phone. False before Sideload 1.39.0, where
+        /// <see cref="Calls.Ring"/> answers a handle that never fires.</summary>
+        internal static bool HasCalls { get { EnsureBound(); return _ringCall != null; } }
+
         /// <summary>Whether the installed host can reload a page and take an app off the phone while the game runs.
         /// False before the Sideload that added live editing, where both are silent no-ops.</summary>
         internal static bool HasLiveEditing { get { EnsureBound(); return _reloadApp != null && _unregisterApp != null; } }
@@ -235,6 +254,10 @@ namespace Sideload.Api
                 _reloadApp = Get<Action<string>>(t, "ReloadApp");
                 _unregisterApp = Get<Action<string>>(t, "UnregisterApp");
                 _allowGameWrites = Get<Action<string, string>>(t, "AllowGameWrites");
+                _ringCall = Get<Func<string, string, string, object, string[], string, Action<string>, Assembly, bool>>(t, "RingCall");
+                _withdrawCall = Get<Action<string, string>>(t, "WithdrawCall");
+                _callState = Get<Func<string, string>>(t, "CallState");
+                _registerRingtone = Get<Func<string, string, object, Assembly, bool>>(t, "RegisterRingtone");
 
                 _bound = true;
 
@@ -823,5 +846,188 @@ namespace Sideload.Api
         /// and <see cref="AppHandle.Show"/> are silent no-ops - which for an app with no icon means no way in.
         /// </summary>
         public static bool Available { get { return Apps.Available && Apps.HasPhone; } }
+    }
+
+    /// <summary>
+    /// What a call says and who places it. Fill what you have: <see cref="NpcId"/> alone is enough for a game NPC,
+    /// because Sideload takes the name and the mugshot from it.
+    /// </summary>
+    public sealed class CallSpec
+    {
+        /// <summary>Name on the card and the call screen. Null takes the NPC's full name.</summary>
+        public string CallerName;
+
+        /// <summary>The game NPC calling, by its id ("benji", or a custom NPC's id). Gives the name and the picture
+        /// when those are not set, and the picture in the call history later.</summary>
+        public string NpcId;
+
+        /// <summary>A <c>UnityEngine.Sprite</c> or <c>Texture2D</c>. Typed as object so this file needs no Unity
+        /// reference. Null takes the NPC's mugshot.</summary>
+        public object Picture;
+
+        /// <summary>What the caller says, one entry per screen. The game's call markup works on foot:
+        /// <c>&lt;h1&gt;word&lt;/h&gt;</c> highlights, <c>&lt;Input_Submit&gt;</c> shows the bound key. At the wheel
+        /// the markup is dropped and each line stays up for its reading time.</summary>
+        public string[] Lines;
+
+        /// <summary>A call closed before its last line rings again a few seconds later. True by default; a story
+        /// call usually wants that.</summary>
+        public bool RingAgainIfHungUp = true;
+
+        /// <summary>Seconds the phone rings before the call counts as missed. 0 rings until the player answers,
+        /// declines, or you withdraw it.</summary>
+        public float RingForSeconds;
+    }
+
+    /// <summary>Where a call is right now.</summary>
+    public enum CallState
+    {
+        /// <summary>No call under this id is waiting: never rung, or over.</summary>
+        None,
+        /// <summary>Waiting behind another call, or for its second ring after being closed early.</summary>
+        Queued,
+        /// <summary>The phone is ringing with it.</summary>
+        Ringing,
+        /// <summary>The player is listening to it.</summary>
+        Talking,
+    }
+
+    /// <summary>
+    /// Phone calls to the local player: the game's own "Incoming Call" card and a ringtone while the phone is in the
+    /// pocket, the Calls app's incoming screen when the player takes it out, the game's call screen on foot and a
+    /// small side panel at the wheel. History and the player's ringtone choice live in the Calls app.
+    ///
+    /// <code>
+    ///   Calls.Ring("serena.intro", new CallSpec { NpcId = "serena", Lines = lines })
+    ///        .OnHeard(() =&gt; Quest.Advance())
+    ///        .OnDeclined(() =&gt; RingAgainTomorrow());
+    ///
+    ///   Calls.Withdraw("serena.intro", "the player met her already");
+    /// </code>
+    ///
+    /// Local only: nothing goes over the network. In co-op, ring each client the call is meant for.
+    /// Needs Sideload 1.39.0; against an older host <see cref="Available"/> is false and nothing rings.
+    /// All calls MUST be made from the Unity main thread.
+    /// </summary>
+    public static class Calls
+    {
+        /// <summary>Whether the installed Sideload can ring the phone.</summary>
+        public static bool Available { get { return Apps.Available && Apps.HasCalls; } }
+
+        /// <summary>
+        /// Ring the phone, or update the call waiting under this id. The same id never rings twice: calling this
+        /// again (every frame if you like) replaces the lines, the caller and the callbacks of the waiting call and
+        /// keeps its place. Calls ring one after another in the order they were placed.
+        /// </summary>
+        /// <param name="id">Stable id, e.g. "mymod.intro". Compared case-insensitively.</param>
+        /// <param name="spec">Who calls and what they say. Needs at least one line.</param>
+        /// <returns>The handle for this call's callbacks. <see cref="CallHandle.Placed"/> is false when nothing
+        /// rings: Sideload is missing or too old, the id is empty, or there are no lines.</returns>
+        public static CallHandle Ring(string id, CallSpec spec)
+        {
+            var handle = new CallHandle(id);
+            if (string.IsNullOrEmpty(id) || spec == null) return handle;
+
+            string options = "ringAgainIfHungUp=" + (spec.RingAgainIfHungUp ? "true" : "false")
+                             + ";ringFor=" + spec.RingForSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            handle.Placed = Apps.RingCall(id, spec.CallerName, spec.NpcId, spec.Picture, spec.Lines, options,
+                                          handle.Dispatch, Assembly.GetCallingAssembly());
+            return handle;
+        }
+
+        /// <summary>
+        /// Take a call back, e.g. because the quest moved on. A waiting or ringing call disappears and fires
+        /// <see cref="CallHandle.OnWithdrawn"/>. A call the player is listening to finishes, but does not ring again.
+        /// </summary>
+        public static void Withdraw(string id, string reason = null) { Apps.WithdrawCall(id, reason); }
+
+        /// <summary>Where the call with this id is right now.</summary>
+        public static CallState StateOf(string id)
+        {
+            switch (Apps.CallStateOf(id))
+            {
+                case "queued": return CallState.Queued;
+                case "ringing": return CallState.Ringing;
+                case "talking": return CallState.Talking;
+                default: return CallState.None;
+            }
+        }
+
+        /// <summary>Whether the phone is ringing with this call right now.</summary>
+        public static bool IsRinging(string id) { return StateOf(id) == CallState.Ringing; }
+
+        /// <summary>
+        /// Offer a ringtone of your own in the Calls app. The player picks it; nothing changes until they do.
+        /// </summary>
+        /// <param name="id">Stable id, e.g. "mymod.siren". The built-in ids cannot be taken.</param>
+        /// <param name="name">Name in the list.</param>
+        /// <param name="audioClip">A <c>UnityEngine.AudioClip</c>, played looped. Include the pause after the
+        /// pattern in the clip itself.</param>
+        public static bool RegisterRingtone(string id, string name, object audioClip)
+        {
+            return Apps.RegisterRingtone(id, name, audioClip, Assembly.GetCallingAssembly());
+        }
+    }
+
+    /// <summary>
+    /// Callbacks for one placed call. Every one runs on the Unity main thread. Chain the ones you need right after
+    /// <see cref="Calls.Ring"/>.
+    /// </summary>
+    public sealed class CallHandle
+    {
+        private readonly string _id;
+        private Action _ringing, _answered, _heard, _declined, _missed, _hungUp, _withdrawn;
+        private Action<string> _any;
+
+        internal CallHandle(string id) { _id = id ?? ""; }
+
+        /// <summary>The id the call was placed under.</summary>
+        public string Id { get { return _id; } }
+
+        /// <summary>Whether Sideload took the call. False when it is missing or too old, or the call had no id or
+        /// no lines.</summary>
+        public bool Placed { get; internal set; }
+
+        /// <summary>The phone starts ringing with this call, and again after it was closed early.</summary>
+        public CallHandle OnRinging(Action action) { _ringing = action; return this; }
+
+        /// <summary>The player took the call.</summary>
+        public CallHandle OnAnswered(Action action) { _answered = action; return this; }
+
+        /// <summary>The player saw the last line. The call is over.</summary>
+        public CallHandle OnHeard(Action action) { _heard = action; return this; }
+
+        /// <summary>The player declined. The call is over; ring it again yourself if the story needs it.</summary>
+        public CallHandle OnDeclined(Action action) { _declined = action; return this; }
+
+        /// <summary>Nobody answered within <see cref="CallSpec.RingForSeconds"/>. The call is over.</summary>
+        public CallHandle OnMissed(Action action) { _missed = action; return this; }
+
+        /// <summary>The player closed the call before its last line. It rings again unless
+        /// <see cref="CallSpec.RingAgainIfHungUp"/> is false.</summary>
+        public CallHandle OnHungUp(Action action) { _hungUp = action; return this; }
+
+        /// <summary>The call was taken back with <see cref="Calls.Withdraw"/>, or the player left the save.</summary>
+        public CallHandle OnWithdrawn(Action action) { _withdrawn = action; return this; }
+
+        /// <summary>Every event by name: ringing, answered, heard, declined, missed, hungup, withdrawn.</summary>
+        public CallHandle OnEvent(Action<string> action) { _any = action; return this; }
+
+        internal void Dispatch(string evt)
+        {
+            Action specific = null;
+            switch (evt)
+            {
+                case "ringing": specific = _ringing; break;
+                case "answered": specific = _answered; break;
+                case "heard": specific = _heard; break;
+                case "declined": specific = _declined; break;
+                case "missed": specific = _missed; break;
+                case "hungup": specific = _hungUp; break;
+                case "withdrawn": specific = _withdrawn; break;
+            }
+            if (specific != null) specific();
+            if (_any != null) _any(evt);
+        }
     }
 }

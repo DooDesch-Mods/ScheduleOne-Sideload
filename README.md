@@ -22,10 +22,18 @@
 
 ## For players
 
-You install Sideload because another mod needs it. It is a framework: on its own it adds no gameplay, no
-menu and no phone app of its own. Mods that build their interface with it list it as a dependency, and a mod
-manager pulls it in for you. It does nothing until such a mod registers an app, and every developer tool in
-it is off unless you switch it on. It is a single file - there is nothing else to place.
+You install Sideload because another mod needs it. It is a framework: on its own it adds no gameplay and no
+menu. Mods that build their interface with it list it as a dependency, and a mod manager pulls it in for you.
+Every developer tool in it is off unless you switch it on. It is a single file - there is nothing else to place.
+
+It adds one phone app, **Calls**, for mods that phone you:
+
+- A ringtone made for a phone instead of the payphone bell. Six to choose from (Marimba by default), with volume and Ring, Vibrate or Silent.
+- Take the phone out while it rings and the incoming call fills the screen: answer or decline.
+- At the wheel the game's call dialog plays small on the left, so you keep driving. Get out and it moves to the middle.
+- During a call the phone key moves the dialog between small on the left and the middle.
+- Q and E turn the Calls app to landscape for bigger text. Right click in a call's transcript goes back to the list.
+- The call history of each save, with missed calls on the app's badge. Tap a call to read what was said.
 
 ## For mod authors
 
@@ -43,6 +51,9 @@ it is off unless you switch it on. It is a single file - there is nothing else t
 - **Your files, editable after shipping.** The web bundle is embedded in your DLL, and any file of the same
   name under `Mods/<appId>/` wins over it. That is one mechanism for your dev loop and for players reskinning
   your app.
+- **Phone calls in one call.** `Calls.Ring(id, spec)` rings the phone with the game's own incoming-call card,
+  answers on the game's call screen, or small on the left at the wheel, and tells you whether the player heard it
+  out, declined, missed or hung up.
 - **No hard dependency.** `Sideload.Api` is one file with zero references. It finds the host by reflection,
   so every call is a no op when Sideload is not installed and lights up when it is.
 - **`fetch`, default deny.** A page reaches no host until your mod names it with `AllowHost`. The page cannot
@@ -368,6 +379,34 @@ rather than leave the player an app with no way in.
 Everything is queued while the host is absent and replayed once it appears, so the load order between your
 mod and Sideload never matters. Strings cross the boundary in both directions; send JSON for anything
 structured. `s1.call` is synchronous and returns a string, not a Promise.
+
+### Phone calls
+
+Needs Sideload 1.39.0. Ring the local player's phone; Sideload does the card, the ringtone, the incoming
+screen, the call screen, the small dialog at the wheel and the history.
+
+```csharp
+CallHandle call = Calls.Ring("mymod.intro", new CallSpec
+{
+    NpcId = "benji",                     // name and mugshot come from the NPC; or set CallerName and Picture
+    Lines = new[] { "Hey, it's Benji.", "Meet me at the <h1>motel</h>." },
+    RingAgainIfHungUp = true,            // closed before the last line: rings again a few seconds later
+    RingForSeconds = 0,                  // 0 rings until answered, declined or withdrawn
+});
+call.OnHeard(() => quest.Advance())      // the player saw the last line
+    .OnDeclined(() => RingTomorrow())    // also OnMissed, OnHungUp, OnAnswered, OnRinging, OnWithdrawn, OnEvent
+    ;
+
+Calls.Withdraw("mymod.intro", "quest moved on");   // a ringing call disappears; a running one finishes
+CallState state = Calls.StateOf("mymod.intro");     // None, Queued, Ringing, Talking
+Calls.RegisterRingtone("mymod.siren", "Siren", audioClip);   // the player can pick it in the Calls app
+bool here = Calls.Available;                         // false without Sideload or before 1.39.0
+```
+
+- Ringing the same id again updates the waiting call instead of ringing twice, so calling it every frame is safe.
+- Calls ring one after another in the order they were placed.
+- Calls are local. In co-op, ring each client the call is meant for.
+- The game's payphone calls are not touched.
 
 ## Game data with S1API
 

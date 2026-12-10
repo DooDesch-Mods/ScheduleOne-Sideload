@@ -178,5 +178,30 @@ namespace Sideload.Bridge
         /// <summary>id -> is a surface under this id on screen right now. False once its panel is gone, which is what
         /// lets a caller remount after a scene reload without watching scenes itself.</summary>
         public static readonly Func<string, bool> IsSurfaceMounted = Host.Surfaces.IsMounted;
+
+        // --------------------------------------------------------------- calls (added after ABI 1) --
+
+        /// <summary>
+        /// id, callerName, npcId, picture, lines, options, onEvent(name), caller assembly -> queued. Rings the local
+        /// player's phone. The same id again updates the waiting call instead of ringing twice. The picture crosses
+        /// as object (a Sprite or Texture2D) so the shim needs no Unity reference. Options are "key=value" pairs
+        /// separated by ';' (ringAgainIfHungUp, ringFor) so new ones never change this signature. Events: ringing,
+        /// answered, heard, declined, missed, hungup, withdrawn.
+        /// </summary>
+        public static readonly Func<string, string, string, object, string[], string, Action<string>, Assembly, bool> RingCall =
+            (id, caller, npcId, picture, lines, options, onEvent, source) =>
+                Calls.CallCenter.Ring(id, caller, npcId, picture, lines, options, onEvent, source?.GetName().Name);
+
+        /// <summary>id, reason. Takes a waiting or ringing call back; a call being listened to finishes but does not
+        /// ring again.</summary>
+        public static readonly Action<string, string> WithdrawCall = Calls.CallCenter.Withdraw;
+
+        /// <summary>id -> "none", "queued", "ringing" or "talking".</summary>
+        public static readonly Func<string, string> CallState = Calls.CallCenter.StateOf;
+
+        /// <summary>id, display name, AudioClip (as object), caller assembly -> registered. A ringtone the player can
+        /// pick in the Calls app.</summary>
+        public static readonly Func<string, string, object, Assembly, bool> RegisterRingtone =
+            (id, name, clip, source) => Calls.Ringtones.Register(id, name, clip, source?.GetName().Name);
     }
 }

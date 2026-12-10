@@ -103,6 +103,18 @@ namespace Sideload.Phone
                 Core.Log?.Warning($"home panel already scrolls '{panel.scrollRect.name}', not '{scroll.name}' - left as it is.");
             }
 
+            // S1API's scroll view is Elastic. uGUI moves Elastic content by the full wheel delta without any bound and
+            // only springs it back afterwards, so a few wheel notches shove the whole grid out of the phone, even when
+            // every icon fits and there is nothing to scroll. Clamped stops the grid at its edges. Until S1API ships the
+            // same setting this is set here.
+            bool clamped = false;
+            if (scroll.movementType == ScrollRect.MovementType.Elastic)
+            {
+                scroll.movementType = ScrollRect.MovementType.Clamped;
+                scroll.StopMovement();
+                clamped = true;
+            }
+
             int frames = 0;
             for (int i = 0; i < icons.childCount; i++)
             {
@@ -114,10 +126,10 @@ namespace Sideload.Phone
             }
 
             int id = home.GetInstanceID();
-            if (wired || frames > 0 || _loggedHome != id)
+            if (wired || clamped || frames > 0 || _loggedHome != id)
             {
                 Core.Log?.Msg($"home screen scrolls with the controller: panel {(wired ? "wired to" : "uses")} '{scroll.name}', "
-                              + $"{frames} icon frame(s) made maskable, {icons.childCount} icon(s).");
+                              + $"{frames} icon frame(s) made maskable, {icons.childCount} icon(s), wheel {(clamped ? "clamped to the edges" : "left " + scroll.movementType)}.");
                 _loggedHome = id;
             }
         }
