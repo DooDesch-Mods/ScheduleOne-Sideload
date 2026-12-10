@@ -1,5 +1,8 @@
 {
   "Calls": "Llamadas",
   "Missed call": "Llamada perdida",
-  "Unknown caller": "Desconocido"
+  "Unknown caller": "Desconocido",
+  "Rotate Phone": "Girar teléfono",
+  "Minimize Call": "Minimizar llamada",
+  "Expand Call": "Ampliar llamada"
 }

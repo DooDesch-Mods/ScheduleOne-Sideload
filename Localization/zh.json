@@ -1,5 +1,8 @@
 {
   "Calls": "通话",
   "Missed call": "未接来电",
-  "Unknown caller": "未知来电"
+  "Unknown caller": "未知来电",
+  "Rotate Phone": "旋转手机",
+  "Minimize Call": "缩小通话",
+  "Expand Call": "放大通话"
 }

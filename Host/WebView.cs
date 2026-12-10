@@ -80,6 +80,13 @@ namespace Sideload.Host
         private string _valueAtFocus;
         private IElement _pinToEnd;
 
+        /// <summary>
+        /// Scroll marks of boxes that are in the document but were not painted at the last rebuild, mostly a view the
+        /// page hid with display: none. Without these a list the player scrolled down, left for a detail view and came
+        /// back to would open at the top again, because the hidden box had no scroll area to capture.
+        /// </summary>
+        private Dictionary<IElement, ScrollMark> _parkedScroll = new Dictionary<IElement, ScrollMark>();
+
         /// <summary>A focus asked for before the field was painted, granted by the next render. See
         /// <see cref="Focus"/>.</summary>
         private IElement _focusWanted;
@@ -832,6 +839,8 @@ namespace Sideload.Host
             try
             {
                 Dictionary<IElement, ScrollMark> scroll = CaptureScroll();
+                foreach (KeyValuePair<IElement, ScrollMark> parked in _parkedScroll)
+                    if (!scroll.ContainsKey(parked.Key) && parked.Key.IsConnected()) scroll[parked.Key] = parked.Value;
                 IElement caret = CaretElement();
                 IElement focusedBefore = _focused;
                 _survivors = RescueControls();
@@ -991,7 +1000,7 @@ namespace Sideload.Host
             {
                 if (pair.Value.Rect == null) continue;
 
-                var scroll = pair.Value.Rect.GetComponentInChildren<ScrollRect>();
+                ScrollRect scroll = OwnScroll(pair.Value.Rect);
                 if (scroll == null) continue;
                 offsets[pair.Key] = new ScrollMark
                 {
@@ -1015,12 +1024,16 @@ namespace Sideload.Host
         {
             if (offsets == null || _painted == null) return;
 
+            var parked = new Dictionary<IElement, ScrollMark>();
             foreach (KeyValuePair<IElement, ScrollMark> pair in offsets)
             {
-                if (!_painted.TryGetValue(pair.Key, out Painter.PaintedBox box) || box.Rect == null) continue;
-
-                var scroll = box.Rect.GetComponentInChildren<ScrollRect>();
-                if (scroll == null) continue;
+                ScrollRect scroll = _painted.TryGetValue(pair.Key, out Painter.PaintedBox box) && box.Rect != null ? OwnScroll(box.Rect) : null;
+                if (scroll == null)
+                {
+                    // Hidden, or too short to scroll right now: the mark waits for the rebuild that shows the box again.
+                    if (pair.Key.IsConnected()) parked[pair.Key] = pair.Value;
+                    continue;
+                }
 
                 // A box the script pinned to its end wins over where it happened to be scrolled a moment ago.
                 if (ReferenceEquals(pair.Key, _pinToEnd)) { scroll.verticalNormalizedPosition = 0f; continue; }
@@ -1033,6 +1046,27 @@ namespace Sideload.Host
                 // 1 is the TOP for a normalised vertical position (0 is the bottom, which is why the pin above uses it).
                 scroll.verticalNormalizedPosition = comparable ? pair.Value.Position : 1f;
             }
+            if (parked.Count > 0 && Config.Preferences.LogPageBuilds)
+                Core.Log?.Msg($"{_appId}: kept the scroll position of {parked.Count} box(es) that are not shown right now.");
+            _parkedScroll = parked;
+        }
+
+        /// <summary>
+        /// The scroll area that belongs to this box itself. The painter puts it on the box's direct child
+        /// "scroll-viewport". A search through all descendants would also find the scroll area of a nested list, so an
+        /// outer box (the body, a view) would capture that list's offset and later write it onto whatever list sits
+        /// inside it then.
+        /// </summary>
+        private static ScrollRect OwnScroll(RectTransform box)
+        {
+            for (int i = 0; i < box.childCount; i++)
+            {
+                Transform child = box.GetChild(i);
+                if (child.name != "scroll-viewport") continue;
+                ScrollRect scroll = child.GetComponent<ScrollRect>();
+                if (scroll != null) return scroll;
+            }
+            return null;
         }
 
         /// <summary>A box asked to sit at its end but had no scroll area last time round - a chat that just grew past

@@ -233,6 +233,7 @@ namespace Sideload
             }
 
             Phone.TurnPrompt.SceneChanged();
+            Calls.CallPrompt.SceneChanged();
         }
 
         public override void OnDeinitializeMelon()

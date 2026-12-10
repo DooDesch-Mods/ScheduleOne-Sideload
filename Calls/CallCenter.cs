@@ -334,6 +334,7 @@ namespace Sideload.Calls
             if (_missedUnseen > 0 && Registry.IsOnScreen(CallsApp.Id)) SeenMissed();
 
             Call call = Current;
+            CallPrompt.Tick(call);
             if (call == null) { StopRinging(); return; }
             if (Player.Local == null) return;
 

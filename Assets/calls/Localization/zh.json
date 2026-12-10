@@ -2,7 +2,6 @@
   "Recent": "最近通话",
   "Ringtone": "铃声",
   "No calls yet.": "暂无通话记录。",
-  "Sound": "声音",
   "Ring": "响铃",
   "Vibrate": "振动",
   "Calls vibrate without a ringtone.": "来电仅振动，不响铃。",
@@ -23,5 +22,11 @@
   "Digital": "数码",
   "Chime": "钟声",
   "Retro": "复古",
-  "Wind Chime": "风铃"
+  "Wind Chime": "风铃",
+  "All": "全部",
+  "No missed calls.": "没有未接来电。",
+  "When a call comes in": "来电时",
+  "Volume": "音量",
+  "Ringtones": "铃声",
+  "Transcript": "通话记录"
 }

@@ -1,5 +1,8 @@
 {
   "Calls": "Anrufe",
   "Missed call": "Verpasster Anruf",
-  "Unknown caller": "Unbekannter Anrufer"
+  "Unknown caller": "Unbekannter Anrufer",
+  "Rotate Phone": "Handy drehen",
+  "Minimize Call": "Anruf verkleinern",
+  "Expand Call": "Anruf vergrößern"
 }

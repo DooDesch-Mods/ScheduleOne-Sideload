@@ -24,7 +24,8 @@ namespace Sideload.Devtools
             "callstone <id> - play one pass of a ringtone\n" +
             "callsback - a right click on the open Calls app, through the app host's exit handler\n" +
             "callscar enter|exit|cam - enter the nearest vehicle (spawnvehicle first), leave it, or log the camera\n" +
-            "callshomescroll [delta] [times] - scroll the phone home screen with the wheel and log its geometry";
+            "callshomescroll [delta] [times] - scroll the phone home screen with the wheel and log its geometry\n" +
+            "callsscroll [to] - log the scroll areas of the Calls app on screen; with a number 0..1 (1 = top) scroll them there first";
 
         internal static bool TryHandle(string raw)
         {
@@ -45,7 +46,7 @@ namespace Sideload.Devtools
             if (parts.Length == 0 || !parts[0].StartsWith("calls", StringComparison.OrdinalIgnoreCase)) return false;
             string cmd = parts[0].ToLowerInvariant();
             if (cmd != "callshelp" && cmd != "callsring" && cmd != "callsanswer" && cmd != "callsdecline" && cmd != "callshangup"
-                && cmd != "callsnext" && cmd != "callsview" && cmd != "callswithdraw" && cmd != "callsstate" && cmd != "callstone" && cmd != "callshomescroll" && cmd != "callsback" && cmd != "callscar") return false;
+                && cmd != "callsnext" && cmd != "callsview" && cmd != "callswithdraw" && cmd != "callsstate" && cmd != "callstone" && cmd != "callshomescroll" && cmd != "callsback" && cmd != "callscar" && cmd != "callsscroll") return false;
 
             // Both SubmitCommand overloads are patched and the string one calls the list one.
             if (Time.frameCount == _lastFrame) return true;
@@ -71,6 +72,7 @@ namespace Sideload.Devtools
                     case "callsstate": Core.Log?.Msg("[callsstate] " + Calls.CallCenter.StateJson()); break;
                     case "callshomescroll": HomeScroll(parts); break;
                     case "callsback": Back(); break;
+                    case "callsscroll": AppScroll(parts); break;
                     case "callscar": Car(parts.Length > 1 ? parts[1].ToLowerInvariant() : "cam"); break;
                     case "callstone":
                         if (parts.Length < 2) Core.Log?.Warning("callstone: give the ringtone id.");
@@ -172,6 +174,30 @@ namespace Sideload.Devtools
             Core.Log?.Msg($"[callscar] {op} '{best.name}' done.");
         }
 
+        /// <summary>
+        /// The Calls app's scroll areas that are on screen: their content height and normalised position (1 = top).
+        /// With a number, every area that can scroll is first moved there, the way a wheel would leave it.
+        /// </summary>
+        private static void AppScroll(string[] parts)
+        {
+            Host.WebView view = Host.WebView.Find(Calls.CallsApp.Id);
+            if (view == null || view.RootRect == null) { Core.Log?.Warning("[callsscroll] refused: the Calls app has no page mounted."); return; }
+            bool set = parts.Length > 1 && float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float to);
+            float target = set ? Mathf.Clamp01(float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture)) : 0f;
+            var areas = view.RootRect.GetComponentsInChildren<UnityEngine.UI.ScrollRect>(false);
+            int scrollable = 0;
+            foreach (var area in areas)
+            {
+                float content = area.content != null ? area.content.rect.height : 0f;
+                float port = area.viewport != null ? area.viewport.rect.height : 0f;
+                bool can = content > port + 1f;
+                if (can) scrollable++;
+                if (set && can) area.verticalNormalizedPosition = target;
+                string owner = area.transform.parent != null ? area.transform.parent.name : "?";
+                Core.Log?.Msg($"[callsscroll] area under '{owner}': content {content:0} px, view {port:0} px, position {area.verticalNormalizedPosition:0.000}{(can ? "" : " (fits, no scrolling)")}.");
+            }
+            Core.Log?.Msg($"[callsscroll] {areas.Length} area(s) on screen, {scrollable} can scroll{(set ? $", moved to {target:0.###}" : "")}.");
+        }
         private static void Back()
         {
             foreach (var host in Phone.HomeScreenPatch.Hosts)

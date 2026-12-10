@@ -2,7 +2,6 @@
   "Recent": "Letzte",
   "Ringtone": "Klingelton",
   "No calls yet.": "Noch keine Anrufe.",
-  "Sound": "Ton",
   "Ring": "Klingeln",
   "Vibrate": "Vibrieren",
   "Calls vibrate without a ringtone.": "Anrufe vibrieren ohne Klingelton.",
@@ -23,5 +22,11 @@
   "Digital": "Digital",
   "Chime": "Glockenspiel",
   "Retro": "Retro",
-  "Wind Chime": "Windspiel"
+  "Wind Chime": "Windspiel",
+  "All": "Alle",
+  "No missed calls.": "Keine verpassten Anrufe.",
+  "When a call comes in": "Bei einem Anruf",
+  "Volume": "Lautstärke",
+  "Ringtones": "Klingeltöne",
+  "Transcript": "Gesprächsverlauf"
 }

@@ -31,9 +31,9 @@ It adds one phone app, **Calls**, for mods that phone you:
 - A ringtone made for a phone instead of the payphone bell. Six to choose from (Marimba by default), with volume and Ring, Vibrate or Silent.
 - Take the phone out while it rings and the incoming call fills the screen: answer or decline.
 - At the wheel the game's call dialog plays small on the left, so you keep driving. Get out and it moves to the middle.
-- During a call the phone key moves the dialog between small on the left and the middle.
+- During a call the phone key moves the dialog between small on the left and the middle. The key hints name it.
 - Q and E turn the Calls app to landscape for bigger text. Right click in a call's transcript goes back to the list.
-- The call history of each save, with missed calls on the app's badge. Tap a call to read what was said.
+- The call history of each save, grouped by day, with a Missed filter and missed calls on the app's badge. Tap a call to read what was said.
 
 ## For mod authors
 

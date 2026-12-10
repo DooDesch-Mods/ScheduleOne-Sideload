@@ -8,6 +8,7 @@ let detail = -1;          // index into state.history while view is detail
 let breathe = false;
 let breatheTimer = null;
 let incomingShown = false;
+let filter = 'all';       // all, missed
 
 const MODES = ['ring', 'vibrate', 'silent'];
 
@@ -40,10 +41,13 @@ function clock(hhmm) {
   return h12 + ':' + String(m).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM');
 }
 
-function when(day, time) {
+function dayName(day) {
   const ago = state.today - day;
-  const date = ago <= 0 ? t('Today') : ago === 1 ? t('Yesterday') : t('{0} days ago', ago);
-  return date + ', ' + clock(time);
+  return ago <= 0 ? t('Today') : ago === 1 ? t('Yesterday') : t('{0} days ago', ago);
+}
+
+function when(day, time) {
+  return dayName(day) + ', ' + clock(time);
 }
 
 function outcomeText(outcome) {
@@ -81,7 +85,7 @@ function show(next, fromLeft) {
   const page = $('view-' + view);
   page.classList.toggle('from-left', !!fromLeft);
   settle(page, 'enter');
-  if (view === 'recent') stagger(Array.from($('history').children));
+  if (view === 'recent') stagger(Array.from($('history').querySelectorAll('.call')));
   if (view === 'detail') stagger(Array.from($('transcript').children));
 }
 
@@ -96,13 +100,38 @@ function renderViews() {
   $('nav-tone-icon').setAttribute('src', view === 'tone' ? 'nav-tone-on.png' : 'nav-tone.png');
 }
 
+// The list groups calls by day, newest first; each day is one card. Every row keeps its index into
+// state.history, which is what the transcript view and the row id refer to.
 function renderHistory() {
   const list = $('history');
   list.replaceChildren();
-  const entries = state.history || [];
-  $('history-empty').classList.toggle('hidden', entries.length > 0);
-  list.classList.toggle('hidden', entries.length === 0);
-  entries.forEach((e, i) => {
+  const all = (state.history || []).map((e, i) => ({ e, i }));
+  const shown = all.filter((x) => filter !== 'missed' || x.e.outcome === 'missed');
+  shown.sort((a, b) => (b.e.day - a.e.day) || (a.i - b.i));
+
+  const none = shown.length === 0;
+  $('history-empty').classList.toggle('hidden', !none);
+  list.classList.toggle('hidden', none);
+  $('history-empty-text').textContent = all.length === 0 ? t('No calls yet.') : t('No missed calls.');
+  $('filter-all').classList.toggle('active', filter === 'all');
+  $('filter-missed').classList.toggle('active', filter === 'missed');
+
+  let group = null, lastDay = null, rows = [];
+  const close = () => {
+    if (rows.length) { rows[0].classList.add('first'); rows[rows.length - 1].classList.add('last'); }
+    rows = [];
+  };
+  for (const { e, i } of shown) {
+    if (e.day !== lastDay) {
+      close();
+      lastDay = e.day;
+      list.appendChild(el('div', 'day', dayName(e.day)));
+      group = el('div', 'group');
+      list.appendChild(group);
+    } else {
+      group.appendChild(el('div', 'divider'));
+    }
+
     const row = el('button', 'call rise');
     row.id = 'call-' + i;
     const pic = el('div', 'avatar');
@@ -115,13 +144,16 @@ function renderHistory() {
     const icon = document.createElement('img');
     icon.setAttribute('src', outcomeIcon(e.outcome));
     meta.appendChild(icon);
-    meta.appendChild(el('div', 'meta-line', outcomeText(e.outcome) + ' · ' + when(e.day, e.time)));
+    meta.appendChild(el('div', 'meta-line', outcomeText(e.outcome)));
     who.appendChild(meta);
     row.appendChild(who);
+    row.appendChild(el('div', 'time', clock(e.time)));
 
     row.addEventListener('click', () => { detail = i; renderDetail(); show('detail'); });
-    list.appendChild(row);
-  });
+    group.appendChild(row);
+    rows.push(row);
+  }
+  close();
 }
 
 function renderDetail() {
@@ -129,6 +161,7 @@ function renderDetail() {
   if (!e) { if (view === 'detail') show('recent', true); return; }
   fillAvatar($('detail-avatar'), e.picture, e.caller);
   $('detail-name').textContent = e.caller;
+  $('detail-bar-name').textContent = '';
   $('detail-icon').setAttribute('src', outcomeIcon(e.outcome));
   $('detail-meta').textContent = outcomeText(e.outcome) + ' · ' + when(e.day, e.time);
 
@@ -136,7 +169,12 @@ function renderDetail() {
   box.replaceChildren();
   const lines = e.lines || [];
   if (lines.length === 0) {
-    box.appendChild(el('div', 'unheard rise', t('This call was not answered.')));
+    const row = el('div', 'unheard rise');
+    const icon = document.createElement('img');
+    icon.setAttribute('src', outcomeIcon(e.outcome));
+    row.appendChild(icon);
+    row.appendChild(el('div', 'unheard-text', t('This call was not answered.')));
+    box.appendChild(row);
     return;
   }
   for (const line of lines) box.appendChild(el('div', 'bubble rise', line));
@@ -145,23 +183,29 @@ function renderDetail() {
 function renderTones() {
   const list = $('tones');
   list.replaceChildren();
-  for (const tone of state.ringtones || []) {
-    const row = el('button', tone.id === state.settings.ringtone ? 'tone active' : 'tone');
+  const tones = state.ringtones || [];
+  tones.forEach((tone, n) => {
+    if (n > 0) list.appendChild(el('div', 'tone-divider'));
+    let cls = tone.id === state.settings.ringtone ? 'tone active' : 'tone';
+    if (n === 0) cls += ' first';
+    if (n === tones.length - 1) cls += ' last';
+    const row = el('button', cls);
     row.id = 'tone-' + tone.id;
-    const radio = el('div', 'radio');
-    radio.appendChild(el('div', 'dot'));
-    row.appendChild(radio);
     const text = el('div', 'tone-text');
     text.appendChild(el('div', 'tone-name', tone.builtIn ? t(tone.name) : tone.name));
     if (!tone.builtIn) text.appendChild(el('div', 'tone-from', t('From a mod')));
     row.appendChild(text);
+    const tick = document.createElement('img');
+    tick.className = 'tick';
+    tick.setAttribute('src', 'check.png');
+    row.appendChild(tick);
     row.addEventListener('click', () => {
       s1.call('calls.ringtone', tone.id);
       s1.call('calls.preview', tone.id);
       refresh();
     });
     list.appendChild(row);
-  }
+  });
 
   const volume = Math.round((state.settings.volume || 0) * 100);
   $('volume').value = volume;
@@ -222,6 +266,8 @@ function refresh() {
 // ----------------------------------------------------------------- wiring --
 
 $('nav-recent').addEventListener('click', () => show('recent'));
+$('filter-all').addEventListener('click', () => { filter = 'all'; renderHistory(); stagger(Array.from($('history').querySelectorAll('.call'))); });
+$('filter-missed').addEventListener('click', () => { filter = 'missed'; renderHistory(); stagger(Array.from($('history').querySelectorAll('.call'))); });
 $('nav-tone').addEventListener('click', () => show('tone'));
 $('back').addEventListener('click', () => show('recent', true));
 
@@ -263,4 +309,4 @@ s1.on('calls.changed', (payload) => {
 });
 
 refresh();
-stagger(Array.from($('history').children));
+stagger(Array.from($('history').querySelectorAll('.call')));

@@ -220,6 +220,10 @@
     <EmbeddedResource Include="Assets/calls/Localization/*.json">
       <LogicalName>Sideload.Assets.calls.Localization.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
+    <!-- The vibrate-mode buzz: "vibration.wav" by jazbavac, freesound.org/s/184441, CC0 1.0. -->
+    <EmbeddedResource Include="Calls/Sounds/vibrate.wav">
+      <LogicalName>Sideload.Calls.vibrate.wav</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 
   <!-- Debug self-test app bundle (Devtools/SelfTestApp.cs). Explicit logical names so the resource path stays stable
