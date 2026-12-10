@@ -151,6 +151,9 @@ def main():
     print("    click #answer: %s" % hit)
     time.sleep(1.5)
     check(bool(fresh(game, "'t1' is on the call screen")), "answering on foot opens the call screen")
+    hints = fresh(game, "turn hint ")
+    check(bool(hints) and hints[-1].rstrip().endswith("turn hint hidden."),
+          "the Rotate Phone hint leaves with the phone (%s)" % (hints[-1].strip()[-20:] if hints else "no hint line"))
     shot(game, a.out, "03-callscreen.png")
 
     # 5. Closing early rings again after the delay.

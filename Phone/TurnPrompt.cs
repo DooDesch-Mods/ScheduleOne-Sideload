@@ -70,6 +70,7 @@ namespace Sideload.Phone
 
             Singleton<InputPromptsManager>.Instance.LoadModule(module, EInputPromptPosition.BottomLeftInGame);
             _up = true;
+            Core.Log?.Msg("turn hint shown.");
         }
 
         private static void Down()
@@ -77,6 +78,7 @@ namespace Sideload.Phone
             _up = false;
             if (Singleton<InputPromptsManager>.InstanceExists)
                 Singleton<InputPromptsManager>.Instance.UnloadModule(ModuleId);
+            Core.Log?.Msg("turn hint hidden.");
         }
 
         /// <summary>
