@@ -622,6 +622,8 @@ Join the DooDesch Mods Discord: update pings, polls on what comes next, and play
 - **DooDesch** - mod author.
 - **[AngleSharp](https://github.com/AngleSharp/AngleSharp)** (MIT) - HTML parsing, the DOM and the selector engine.
 - **[Jint](https://github.com/sebastienros/jint)** (BSD-2) and **[Acornima](https://github.com/adams85/acornima)** (BSD-3) - the JavaScript engine and its parser.
+- **TVGS** - the Schedule I main theme the "Sideload" ringtone is based on. The ringtone is for use in Schedule I mods only.
+- **[jazbavac](https://freesound.org/s/184441/)** (CC0) - the vibration recording behind vibrate mode.
 
 ## License
 

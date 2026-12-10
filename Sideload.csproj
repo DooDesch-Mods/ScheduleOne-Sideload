@@ -224,6 +224,11 @@
     <EmbeddedResource Include="Calls/Sounds/vibrate.wav">
       <LogicalName>Sideload.Calls.vibrate.wav</LogicalName>
     </EmbeddedResource>
+    <!-- The "Sideload" ringtone: a techno loop by DooDesch based on the Schedule I main theme by TVGS, for use in
+         Schedule I mods only. -->
+    <EmbeddedResource Include="Calls/Sounds/sideload.wav">
+      <LogicalName>Sideload.Calls.sideload.wav</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 
   <!-- Debug self-test app bundle (Devtools/SelfTestApp.cs). Explicit logical names so the resource path stays stable
