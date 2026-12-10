@@ -323,9 +323,79 @@ namespace Sideload.Calls
             return Finish("retro", buf);
         }
 
-        /// <summary>A phone vibrating on a hard surface: two buzzes of the motor, then a pause. The motor is a low
-        /// tone with a clipped, rattling edge; a fast flutter on top is the case knocking against the table.</summary>
+        /// <summary>
+        /// A phone vibrating on a wooden table: one buzz of about a second and the pause after it, cut to loop
+        /// seamlessly. Recording "vibration.wav" by jazbavac (freesound.org/s/184441), CC0 1.0, embedded as
+        /// Calls/Sounds/vibrate.wav. When the resource cannot be read, the synthesised motor below stands in.
+        /// </summary>
         private static AudioClip BuildBuzz()
+        {
+            AudioClip recorded = LoadWav("Sideload.Calls.vibrate.wav", "vibrate");
+            if (recorded != null) return recorded;
+            Core.Log?.Warning("the recorded vibration could not be loaded - the synthesised buzz plays instead.");
+            return BuildMotorBuzz();
+        }
+
+        /// <summary>
+        /// Reads a 16-bit PCM mono WAV from the assembly's resources into a clip. Returns null, with a log line, for
+        /// anything else.
+        /// </summary>
+        private static AudioClip LoadWav(string resource, string name)
+        {
+            try
+            {
+                using var stream = typeof(Ringtones).Assembly.GetManifestResourceStream(resource);
+                if (stream == null) { Core.Log?.Warning($"sound resource '{resource}' is missing."); return null; }
+                using var reader = new System.IO.BinaryReader(stream);
+                if (new string(reader.ReadChars(4)) != "RIFF") { Core.Log?.Warning($"'{resource}' is not a WAV file."); return null; }
+                reader.ReadInt32();
+                if (new string(reader.ReadChars(4)) != "WAVE") { Core.Log?.Warning($"'{resource}' is not a WAV file."); return null; }
+
+                int channels = 0, rate = 0, bits = 0;
+                while (stream.Position + 8 <= stream.Length)
+                {
+                    string id = new string(reader.ReadChars(4));
+                    int size = reader.ReadInt32();
+                    if (id == "fmt ")
+                    {
+                        short format = reader.ReadInt16();
+                        channels = reader.ReadInt16();
+                        rate = reader.ReadInt32();
+                        reader.ReadInt32();
+                        reader.ReadInt16();
+                        bits = reader.ReadInt16();
+                        stream.Position += size - 16;
+                        if (format != 1 || channels != 1 || bits != 16)
+                        {
+                            Core.Log?.Warning($"'{resource}' must be 16-bit PCM mono (format {format}, {channels} channel(s), {bits} bit).");
+                            return null;
+                        }
+                    }
+                    else if (id == "data")
+                    {
+                        if (rate == 0) { Core.Log?.Warning($"'{resource}' has its data before its format."); return null; }
+                        int count = size / 2;
+                        var buf = new float[count];
+                        for (int i = 0; i < count; i++) buf[i] = reader.ReadInt16() / 32768f;
+                        AudioClip clip = AudioClip.Create("Sideload.Ringtone." + name, count, 1, rate, false);
+                        clip.SetData(buf, 0);
+                        Core.Log?.Msg($"sound '{name}' loaded from {resource}: {count / (float)rate:0.00} s at {rate} Hz.");
+                        return clip;
+                    }
+                    else stream.Position += size + (size & 1);
+                }
+                Core.Log?.Warning($"'{resource}' has no data chunk.");
+                return null;
+            }
+            catch (Exception e)
+            {
+                Core.Log?.Error($"reading the sound '{resource}' failed: {e.Message}");
+                return null;
+            }
+        }
+
+        /// <summary>The synthesised stand-in: two buzzes of a motor with a rattling edge, then a pause.</summary>
+        private static AudioClip BuildMotorBuzz()
         {
             var buf = new float[(int)(2.2f * Rate)];
             Motor(buf, 0f, 0.42f);

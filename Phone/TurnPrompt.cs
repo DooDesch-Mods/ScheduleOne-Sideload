@@ -114,7 +114,7 @@ namespace Sideload.Phone
             // The game's own label for this exact pair, on the one thing it already rotates, is "Rotate Conveyor".
             // Following that pattern is why this says Rotate Phone rather than anything shorter.
             var descriptor = ScriptableObject.CreateInstance<InputPromptsDescriptorData>();
-            PromptName.Set(descriptor, "Rotate Phone");
+            PromptName.Set(descriptor, DooDesch.Localization.L10n.T("Rotate Phone"));
             descriptor.DisplayColor = Color.white;
             descriptor.Actions = actions;
 
