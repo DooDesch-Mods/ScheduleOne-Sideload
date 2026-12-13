@@ -115,7 +115,8 @@ namespace Sideload.Script
                 options.SetTypeResolver(new TypeResolver { MemberNameCreator = BothCasings });
             });
 
-            Bind();
+            // Binding runs Sideload's own JavaScript, once per page and before any code is warm. It belongs to loading.
+            _budget.During(Engine, TimeBudget.Load, Bind);
         }
 
         internal Engine Engine { get; }
