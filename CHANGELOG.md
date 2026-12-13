@@ -5,6 +5,12 @@ All notable changes to Sideload are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [1.38.2] - 2026-12-13
+
+### Fixed
+
+- Phone apps and in-game screens no longer open as a red "script ran longer than 250 ms" page on slower PCs.
+
 ## [1.38.1] - 2026-12-09
 
 ### Fixed
