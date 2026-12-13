@@ -17,8 +17,8 @@ namespace Sideload.Script
     internal sealed class TimeBudget : Constraint
     {
         /// <summary>Long enough for any honest page update, short enough that a mistake shows up as one hitched frame
-        /// instead of a hung game.</summary>
-        internal static readonly TimeSpan Handler = TimeSpan.FromMilliseconds(250);
+        /// instead of a hung game. Settable so a test can stand in for a slow machine.</summary>
+        internal static TimeSpan Handler = TimeSpan.FromMilliseconds(250);
 
         /// <summary>What loading a page gets. Parsing is cached and happens outside the engine, so this covers module
         /// evaluation plus the framework's first render - the two things that legitimately take longer than a frame
