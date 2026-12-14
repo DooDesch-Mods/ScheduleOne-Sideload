@@ -409,7 +409,7 @@ jobs:
 
           LINKS="[GitHub](https://github.com/$REPO/releases/tag/v$VERSION)"
           if [ -f thunderstore/manifest.json ]; then
-            LINKS="[Thunderstore](https://thunderstore.io/package/DooDesch/$NAME/) · $LINKS"
+            LINKS="[Thunderstore](https://thunderstore.io/c/schedule-i/p/DooDesch/$NAME/) · $LINKS"
           fi
 
           # NEXUS_MOD_ID is the global uid, game_id * 2^32 + page_id, and the page id is what the URL wants.
