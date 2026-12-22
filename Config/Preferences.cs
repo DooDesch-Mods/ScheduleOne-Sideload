@@ -65,12 +65,11 @@ namespace Sideload.Config
                 "from Google's servers every time, which needs internet. " +
                 "Workspace/tools/install-devtools-frontend.ps1 does the same thing by hand.");
 
-            _autoOpenApp = _category.CreateEntry("AutoOpenAppInDebug", true, "Open an app by itself (debug builds)",
-                "ON (default): a debug build raises the phone a few seconds after the world loads and opens the " +
-                "first registered app, so a milestone can be signed off from a screenshot without anyone pressing " +
-                "keys. OFF: the phone is left alone. Turn this off when you are photographing the game's OWN " +
-                "screens - an app opened this way sits on top of them and cannot be dismissed from the home " +
-                "screen. No effect in a release build, where this never runs at all.");
+            _autoOpenApp = _category.CreateEntry("AutoOpenAppInDebug", false, "Open an app by itself (debug builds)",
+                "OFF (default): the phone is left alone. ON: a debug build raises the phone a few seconds after the " +
+                "world loads and opens the first registered app, so an app can be photographed without anyone " +
+                "pressing keys. The app then sits on top of the game's own screens, the clipboard included. " +
+                "No effect in a release build, where this never runs at all.");
 
             _appKeys = _category.CreateEntry("AppKeys", true, "Let apps answer a key",
                 "ON (default): an app may ask for a key that reaches it with the phone in your pocket - press it and " +
@@ -90,7 +89,7 @@ namespace Sideload.Config
         internal static bool DevTools => _devTools?.Value ?? false;
 
         /// <summary>Whether a debug build may open an app on its own. Irrelevant in release, where it cannot.</summary>
-        internal static bool AutoOpenAppInDebug => _autoOpenApp?.Value ?? true;
+        internal static bool AutoOpenAppInDebug => _autoOpenApp?.Value ?? false;
 
         /// <summary>The player's one switch over every key an app claimed. On by default: an app only gets the keys it
         /// asked for, and only where the game's own phone key would work.</summary>
