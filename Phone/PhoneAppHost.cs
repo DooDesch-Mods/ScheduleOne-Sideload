@@ -33,7 +33,8 @@ namespace Sideload.Phone
         private WebView _view;
         private Transform _appsCanvas;   // kept: the orientation templates are measured off it whenever the app turns
         private Transform _badge;        // the icon's unread badge, part of the vanilla prefab
-        private Text _badgeText;
+        private Text _badgeText;                       // the count on 0.4.7
+        private Il2CppTMPro.TMP_Text _badgeTmp;        // the count on 0.4.8
 
         private System.Action _closeAppsHandler;
         private GameInput.ExitDelegate _exitHandler;
@@ -317,8 +318,11 @@ namespace Sideload.Phone
             // nothing else. Re-applied rather than reset, because a phone rebuilt on a scene change must not silently
             // drop a count the mod set before it.
             _badge = _icon.transform.Find("Notifications");
-            _badgeText = _badge != null ? _badge.Find("Text")?.GetComponent<Text>() : null;
+            Transform count = _badge != null ? _badge.Find("Text") : null;
+            _badgeText = count != null ? count.GetComponent<Text>() : null;
+            _badgeTmp = count != null ? count.GetComponent<Il2CppTMPro.TMP_Text>() : null;
             if (_badge == null) Core.Log?.Warning($"the icon prefab has no Notifications badge - '{_reg.Id}' cannot show a count.");
+            else if (_badgeText == null && _badgeTmp == null) Core.Log?.Warning($"the badge on the icon for '{_reg.Id}' has no text - it shows without a count.");
 
             ApplyBadge();
         }
@@ -337,7 +341,9 @@ namespace Sideload.Phone
         {
             if (_badge == null) return;
 
-            if (_badgeText != null) _badgeText.text = _reg.Badge > 99 ? "99+" : _reg.Badge.ToString();
+            string shown = _reg.Badge > 99 ? "99+" : _reg.Badge.ToString();
+            if (_badgeText != null) _badgeText.text = shown;
+            else if (_badgeTmp != null) _badgeTmp.text = shown;
             _badge.gameObject.SetActive(_reg.Badge > 0);
         }
 
@@ -523,8 +529,8 @@ namespace Sideload.Phone
         }
 
         /// <summary>
-        /// Write the caption. "Label" first, because that is where <c>GenerateAppIcon</c> writes and it is a legacy
-        /// <see cref="Text"/>; the subtree sweep afterwards is only there to survive a renamed child in a game update.
+        /// Write the caption. "Label" first, because that is where <c>GenerateAppIcon</c> writes: a legacy
+        /// <see cref="Text"/> on 0.4.7, TextMeshPro on 0.4.8. The subtree sweep afterwards is only there to survive a renamed child in a game update.
         /// </summary>
         private static bool SetIconLabel(GameObject icon, string caption)
         {

@@ -113,7 +113,7 @@ namespace Sideload.Calls
             }
 
             string name = !string.IsNullOrWhiteSpace(caller) ? caller.Trim()
-                        : npc != null ? npc.FullName
+                        : npc != null ? DooDesch.Compat.GameCompat.NpcFullName(npc)
                         : L10n.T("Unknown caller");
             Sprite sprite = Portraits.FromObject(picture, id);
             if (sprite == null && npc != null)
@@ -533,11 +533,18 @@ namespace Sideload.Calls
 
         // ------------------------------------------------------------- the card --
 
+        private static bool _cardMissingSaid;
+
         private static void ShowCard(Call call, bool visible)
         {
             if (visible == _cardShown) return;
             CallNotification card = Singleton<CallNotification>.InstanceExists ? Singleton<CallNotification>.Instance : null;
-            if (card == null) { if (visible) Core.Log?.Warning("calls: the game's incoming-call card is missing - the call only rings."); return; }
+            if (card == null)
+            {
+                if (visible && !_cardMissingSaid) Core.Log?.Warning("calls: this game version has no incoming-call card - calls only ring.");
+                if (visible) _cardMissingSaid = true;
+                return;
+            }
             try
             {
                 card.SetIsOpen(visible, visible ? DataOf(call).CallerID : null);
@@ -568,7 +575,7 @@ namespace Sideload.Calls
             data.CallerID = caller;
             int first = Math.Max(0, Math.Min(call.StartLine, call.Lines.Length - 1));
             var stages = new Il2CppReferenceArray<PhoneCallData.Stage>(call.Lines.Length - first);
-            for (int i = first; i < call.Lines.Length; i++) stages[i - first] = new PhoneCallData.Stage { Text = call.Lines[i] };
+            for (int i = first; i < call.Lines.Length; i++) stages[i - first] = CallLine.Stage(call.Lines[i]);
             data.Stages = stages;
             data.onCallCompleted = new UnityEvent();
             Call owner = call;
