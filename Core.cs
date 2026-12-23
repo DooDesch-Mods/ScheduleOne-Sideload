@@ -174,6 +174,9 @@ namespace Sideload
         /// changes adds up to.</summary>
         public override void OnUpdate()
         {
+            // Before the views, so a page that switches to Japanese or Chinese is laid out with the characters in place.
+            if (_warmedUp) Paint.CjkGlyphs.Tick();
+
             // Every phase below is named for the profiler. Without Snitch compiled in these are empty structs the JIT
             // removes; with it, the overlay names the phase that costs the frame instead of charging all of it to
             // OnUpdate and leaving the reader to guess.
