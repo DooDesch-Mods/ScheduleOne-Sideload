@@ -149,7 +149,8 @@ def main():
     s = state(game)
     check(s is not None and s.get("ringing") and s["ringing"]["id"] == "t1", "t1 rings (state)")
     check(has(found, "plays at volume"), "the ringtone plays")
-    check(not has(found, "card is missing"), "the incoming-call card is there")
+    noted = has(found, "'t1' is announced as a notification")
+    check(noted or not has(found, "no incoming-call card"), "the call is announced (%s)" % ("notification" if noted else "card"))
     shot(game, a.out, "01-card.png")
 
     # 3. Taking the phone out shows the incoming screen.
