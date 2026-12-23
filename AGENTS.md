@@ -19,7 +19,7 @@ Sideload has a public API. If you are building a mod that needs what it provides
   ```
 
 - Declare the load dependency: `[assembly: MelonAdditionalDependencies("Sideload")]`.
-- Thunderstore: add `DooDesch-Sideload-1.38.2` to the `dependencies` of your `manifest.json`.
+- Thunderstore: add `DooDesch-Sideload-1.38.3` to the `dependencies` of your `manifest.json`.
 
 ## Where the API is
 

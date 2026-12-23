@@ -5,6 +5,14 @@ All notable changes to Sideload are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [1.38.3] - 2026-12-23
+
+### Fixed
+
+- Japanese and Chinese texts no longer show as boxes on game 0.4.7, in phone apps and in other mods' texts. Sideload
+  uses the fonts of Windows for them.
+- A phone app that closes another one no longer throws an `ArgumentOutOfRangeException`.
+
 ## [1.38.2] - 2026-12-13
 
 ### Fixed
