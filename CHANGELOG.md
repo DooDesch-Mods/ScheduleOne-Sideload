@@ -5,6 +5,14 @@ All notable changes to Sideload are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [1.38.4] - 2026-12-23
+
+### Fixed
+
+- App icons show the number on their unread badge again on game 0.4.8.
+- Phone calls from mods work on game 0.4.8, with their text on the call screen.
+- An incoming call shows a notification with the caller's name on game 0.4.8, which no longer has its own call card.
+
 ## [1.38.3] - 2026-12-23
 
 ### Fixed
