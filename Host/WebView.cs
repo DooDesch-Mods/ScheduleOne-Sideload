@@ -308,6 +308,9 @@ namespace Sideload.Host
 
             for (int i = _live.Count - 1; i >= 0; i--)
             {
+                // A page may close other views from its own tick, which shortens the list by more than one.
+                if (i >= _live.Count) continue;
+
                 WebView view = _live[i];
                 if (view._root == null)
                 {
