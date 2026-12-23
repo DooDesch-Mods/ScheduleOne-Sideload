@@ -20,7 +20,8 @@ namespace Sideload.Devtools
     ///
     /// <c>sideloadpad open</c> opens the phone. <c>sideloadpad down|up|left|right [n]</c> presses the d-pad n times
     /// (default 1). <c>sideloadpad dump</c> logs where the icon grid sits against the phone screen and names the
-    /// selected icon. <c>sideloadpad off</c> removes the virtual device again.
+    /// selected icon. <c>sideloadpad badge n</c> puts n on the Calls icon and logs what its badge shows.
+    /// <c>sideloadpad off</c> removes the virtual device again.
     ///
     /// The presses are state events on a real Input System device, so PlayerInput switches its control scheme to
     /// Gamepad the way a physical controller does and the game's UI navigation reads them through its own actions.
@@ -61,7 +62,7 @@ namespace Sideload.Devtools
 
             string verb = parts.Length > 1 ? parts[1].ToLowerInvariant() : "dump";
             int count = 1;
-            if (verb != "fix" && parts.Length > 2 && (!int.TryParse(parts[2], out count) || count < 1))
+            if (verb != "fix" && verb != "badge" && parts.Length > 2 && (!int.TryParse(parts[2], out count) || count < 1))
             {
                 Core.Log?.Warning($"sideloadpad: '{parts[2]}' is not a press count - using 1.");
                 count = 1;
@@ -81,6 +82,7 @@ namespace Sideload.Devtools
                     case "off": RemovePad(); break;
                     case "fix": Fix(parts.Length > 2 ? parts[2].ToLowerInvariant() : ""); break;
                     case "select": Select(count - 1); break;
+                    case "badge": Badge(parts.Length > 2 ? parts[2] : "0"); break;
                     case "up":
                     case "down":
                     case "left":
@@ -89,7 +91,7 @@ namespace Sideload.Devtools
                         MelonCoroutines.Start(Press(verb, count));
                         break;
                     default:
-                        Core.Log?.Warning($"sideloadpad: unknown '{verb}'. Use open, dump, off, up, down, left, right, a.");
+                        Core.Log?.Warning($"sideloadpad: unknown '{verb}'. Use open, dump, badge, off, up, down, left, right, a.");
                         break;
                 }
             }
@@ -132,6 +134,24 @@ namespace Sideload.Devtools
                 Core.Log?.Warning("sideloadpad select: home panel has no parent screen - selecting inside the panel only.");
             home.uiPanel.SelectSelectable(selectable, false);
             Core.Log?.Msg($"sideloadpad select: icon #{index} '{selectable.name}' selected, grid at the top.");
+        }
+
+        private static void Badge(string number)
+        {
+            if (!int.TryParse(number, out int count)) { Core.Log?.Warning($"sideloadpad badge: '{number}' is not a number."); return; }
+            Registry.SetBadge("sideload-calls", count);
+
+            HomeScreen home = PlayerSingleton<HomeScreen>.Instance;
+            RectTransform icons = home != null ? home.appIconContainer : null;
+            for (int i = 0; icons != null && i < icons.childCount; i++)
+            {
+                Transform badge = icons.GetChild(i).Find("Notifications");
+                Transform text = badge != null && badge.gameObject.activeSelf ? badge.Find("Text") : null;
+                if (text == null) continue;
+                string shown = text.GetComponent<Text>()?.text ?? text.GetComponent<Il2CppTMPro.TMP_Text>()?.text;
+                Core.Log?.Msg($"sideloadpad badge: icon #{i} shows a badge with the text '{shown}'.");
+            }
+            Core.Log?.Msg("sideloadpad badge: done.");
         }
 
         private static void Fix(string mode)
