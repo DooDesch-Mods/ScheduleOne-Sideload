@@ -533,7 +533,9 @@ namespace Sideload.Calls
 
         // ------------------------------------------------------------- the card --
 
-        private static bool _cardMissingSaid;
+        private const float NoticeSeconds = 10f;
+        private static Call _noticeCall;
+        private static float _noticeRing;
 
         private static void ShowCard(Call call, bool visible)
         {
@@ -541,8 +543,7 @@ namespace Sideload.Calls
             CallNotification card = Singleton<CallNotification>.InstanceExists ? Singleton<CallNotification>.Instance : null;
             if (card == null)
             {
-                if (visible && !_cardMissingSaid) Core.Log?.Warning("calls: this game version has no incoming-call card - calls only ring.");
-                if (visible) _cardMissingSaid = true;
+                if (visible) Announce(call);
                 return;
             }
             try
@@ -551,6 +552,18 @@ namespace Sideload.Calls
                 _cardShown = visible;
             }
             catch (Exception e) { Core.Log?.Error($"calls: the incoming-call card failed for '{call.Id}': {e.Message}"); }
+        }
+
+        /// <summary>
+        /// Game 0.4.8 has no incoming-call card in its scenes. One notification per ring names the caller instead.
+        /// </summary>
+        private static void Announce(Call call)
+        {
+            if (_noticeCall == call && _noticeRing == call.RingStarted) return;
+            _noticeCall = call;
+            _noticeRing = call.RingStarted;
+            Registry.NotifyFor(CallsApp.Id, L10n.T("Incoming call"), call.Caller, NoticeSeconds);
+            Core.Log?.Msg($"calls: the game has no incoming-call card - '{call.Id}' is announced as a notification.");
         }
 
         private static void StopRinging()
