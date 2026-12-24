@@ -189,7 +189,7 @@ namespace Sideload.Api
         internal static bool RegisterRingtone(string id, string name, object clip, Assembly source) =>
             _registerRingtone != null && _registerRingtone(id, name, clip, source);
 
-        /// <summary>Whether the installed host can ring the phone. False before Sideload 1.39.0, where
+        /// <summary>Whether the installed host can ring the phone. False before Sideload 1.38.2, where
         /// <see cref="Calls.Ring"/> answers a handle that never fires.</summary>
         internal static bool HasCalls { get { EnsureBound(); return _ringCall != null; } }
 
@@ -906,7 +906,7 @@ namespace Sideload.Api
     /// </code>
     ///
     /// Local only: nothing goes over the network. In co-op, ring each client the call is meant for.
-    /// Needs Sideload 1.39.0; against an older host <see cref="Available"/> is false and nothing rings.
+    /// Needs Sideload 1.38.2, or 1.38.4 on game 0.4.8. Before 1.38.2 <see cref="Available"/> is false and nothing rings.
     /// All calls MUST be made from the Unity main thread.
     /// </summary>
     public static class Calls
