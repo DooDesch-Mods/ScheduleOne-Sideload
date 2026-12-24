@@ -5,6 +5,17 @@ All notable changes to Sideload are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [1.38.5] - 2026-12-24
+
+### Added
+
+- On a MelonLoader older than 0.7.3, a window and a red block in the console ask you to update. The window links the
+  download page.
+
+### Fixed
+
+- Sideload loads again on MelonLoader 0.7.0 and 0.7.1, which refused it since 1.38.1 with a `BadImageFormatException`.
+
 ## [1.38.4] - 2026-12-23
 
 ### Fixed
