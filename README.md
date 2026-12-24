@@ -393,7 +393,7 @@ structured. `s1.call` is synchronous and returns a string, not a Promise.
 
 ### Phone calls
 
-Needs Sideload 1.39.0. Ring the local player's phone; Sideload does the card, the ringtone, the incoming
+Needs Sideload 1.38.2, or 1.38.4 on game 0.4.8. Ring the local player's phone; Sideload does the card, the ringtone, the incoming
 screen, the call screen, the small dialog at the wheel and the history.
 
 ```csharp
@@ -411,7 +411,7 @@ call.OnHeard(() => quest.Advance())      // the player saw the last line
 Calls.Withdraw("mymod.intro", "quest moved on");   // a ringing call disappears; a running one finishes
 CallState state = Calls.StateOf("mymod.intro");     // None, Queued, Ringing, Talking
 Calls.RegisterRingtone("mymod.siren", "Siren", audioClip);   // the player can pick it in the Calls app
-bool here = Calls.Available;                         // false without Sideload or before 1.39.0
+bool here = Calls.Available;                         // false without Sideload or before 1.38.2
 ```
 
 - Ringing the same id again updates the waiting call instead of ringing twice, so calling it every frame is safe.
