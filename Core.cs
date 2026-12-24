@@ -29,13 +29,15 @@ namespace Sideload
         /// own OnInitializeMelon was too late: a mod that initialises earlier and walks every loaded assembly's types
         /// (HarmonyLib's AccessTools.AllTypes) made the runtime bind Sideload's references to AngleSharp and Jint, which
         /// are not on disk, and Harmony logged a ReflectionTypeLoadException for Sideload.
+        /// Not a [ModuleInitializer]: MelonLoader 0.7.0 and 0.7.1 refuse a DLL that has one, so a player on those versions
+        /// got a BadImageFormatException instead of the notice to update (Workspace/build/LoaderCheck.props).
         /// </summary>
         static Core() => InstallResolveHook();
 
         private static int _hookInstalled;
 
-        /// <summary>Registers ResolveRuntimeDependency once per process, from whichever of the static constructor,
-        /// the module initializer or OnInitializeMelon gets here first.</summary>
+        /// <summary>Registers ResolveRuntimeDependency once per process, from whichever of the static constructor
+        /// or OnInitializeMelon gets here first.</summary>
         internal static void InstallResolveHook()
         {
             if (Interlocked.Exchange(ref _hookInstalled, 1) != 0) return;
@@ -526,15 +528,5 @@ namespace Sideload
                 Log.Error($"other versions of Sideload's libraries were loaded before Sideload: {string.Join("; ", foreign)}. " +
                           "App scripts cannot run while they are present. Remove them, or the mod that ships them, and restart.");
         }
-    }
-
-    /// <summary>Runs before any code of this assembly, whichever runs first: the Core constructor, or another mod
-    /// calling Sideload's API. Either way the resolve hook is on before Sideload's own types need AngleSharp or Jint.</summary>
-    internal static class EarlyResolve
-    {
-#pragma warning disable CA2255 // a module initializer in a library is exactly what is wanted here
-        [System.Runtime.CompilerServices.ModuleInitializer]
-#pragma warning restore CA2255
-        internal static void Run() => Core.InstallResolveHook();
     }
 }
