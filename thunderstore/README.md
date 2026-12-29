@@ -2,6 +2,8 @@
 
 > 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/sideload](https://support.doodesch.de/sideload).
 
+> 🕕 **Updates on Thunderstore:** To avoid flooding Thunderstore with small releases, I upload there at most once a day, so it can be a bit behind. If you want the newest version right away, get it from [Nexus Mods](https://www.nexusmods.com/schedule1/mods/2360) or [GitHub](https://github.com/DooDesch-Mods/ScheduleOne-Sideload/releases/latest).
+
 > **A framework, not a feature.** Sideload renders mod interfaces written as `index.html` + `app.css` +
 > `app.js` into real Unity UI and TextMeshPro. No browser, no native code, no subprocess. Install it because
 > a mod you want depends on it.
