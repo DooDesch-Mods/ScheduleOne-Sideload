@@ -4,6 +4,8 @@
 
 **Download:** [Nexus Mods](https://www.nexusmods.com/schedule1/mods/2360) · [Thunderstore](https://thunderstore.io/c/schedule-i/p/DooDesch/Sideload/) · [GitHub Releases](https://github.com/DooDesch-Mods/ScheduleOne-Sideload/releases)
 
+> 🕕 **Updates on Thunderstore:** To avoid flooding Thunderstore with small releases, I upload there at most once a day, so it can be a bit behind. If you want the newest version right away, get it from [Nexus Mods](https://www.nexusmods.com/schedule1/mods/2360) or [GitHub](https://github.com/DooDesch-Mods/ScheduleOne-Sideload/releases/latest).
+
 > Mod interfaces, written as `index.html` + `app.css` + `app.js` instead of hand assembled uGUI panels.
 > Sideload parses the HTML, resolves the CSS, runs the JavaScript and renders the result as real Unity UI
 > objects and TextMeshPro text. No browser, no native code, no subprocess. The in game phone is the first
