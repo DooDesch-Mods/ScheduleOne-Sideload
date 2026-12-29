@@ -1,7 +1,7 @@
 name: Build and Release on Tag
 
 # Push a tag "vX.Y.Z" on the default branch and this builds Release, publishes a GitHub Release, and uploads
-# to Thunderstore + Nexus. Mirrors the Siesta pipeline.
+# to Nexus (not Thunderstore). Mirrors the Siesta pipeline.
 #
 # The TAG is the only place a version is decided. Sideload.csproj carries a 0.0.0-dev fallback that is never
 # bumped, and the build gets -p:Version from the tag - a command-line property is a global MSBuild property
@@ -449,48 +449,8 @@ jobs:
           curl -sS -f -X POST -H "Content-Type: application/json" -d @payload.json "$WEBHOOK" \
             && echo "announced $NAME $VERSION"
 
-  thunderstore:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Download built ZIP
-        uses: actions/download-artifact@v4
-        with:
-          name: Sideload
-
-      - name: Extract ZIP for Thunderstore
-        run: |
-          mkdir -p thunderstore-package
-          unzip -q "Sideload_${{ needs.build.outputs.version }}.zip" -d thunderstore-package/
-
-      # The package's dependencies are the ones in thunderstore/manifest.json, the file that also ships in the
-      # zip. There is no second list in this workflow to keep in step.
-      - name: Read dependencies from thunderstore/manifest.json
-        id: manifest-deps
-        run: |
-          set -euo pipefail
-          DEPS=$(jq -r '.dependencies[]' thunderstore/manifest.json)
-          if [ -z "$DEPS" ]; then echo "::error::thunderstore/manifest.json lists no dependencies."; exit 1; fi
-          echo "Thunderstore dependencies:"; echo "$DEPS"
-          { echo "deps<<DEPS_EOF"; echo "$DEPS"; echo "DEPS_EOF"; } >> "$GITHUB_OUTPUT"
-
-      - name: Upload to Thunderstore
-        uses: GreenTF/upload-thunderstore-package@v4.3
-        with:
-          token: ${{ secrets.THUNDERSTORE_TOKEN }}
-          community: schedule-i
-          repo: thunderstore.io
-          namespace: DooDesch
-          name: Sideload
-          description: Write a mod interface as HTML, CSS and JavaScript. Sideload renders the web bundle into real Unity UI and puts it on the in game phone.
-          version: ${{ needs.build.outputs.version }}
-          path: thunderstore-package
-          deps: ${{ steps.manifest-deps.outputs.deps }}
-          categories: |
-            Mods
+  # Thunderstore is deliberately not uploaded on a tag: at most one Thunderstore update per mod and day.
+  # The upload runs separately from the release ZIP of the latest GitHub release.
 
   nexus:
     needs: build
