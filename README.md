@@ -113,6 +113,21 @@ A self-test app, a file watcher for live reload and an F9 overlay exist only in 
 not shipped in the release. On a released build the authoring loop is `Page.reload` from an attached
 DevTools, which re-reads the bundle from disk.
 
+## Build it yourself
+
+You need Windows, the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), and Schedule I with MelonLoader and
+this mod's requirements installed. Start the game once with them, then run this in an empty folder:
+
+```powershell
+git clone https://github.com/DooDesch-Mods/ScheduleOne-Stash Stash
+git clone https://github.com/DooDesch-Mods/ScheduleOne-Sideload
+powershell -ExecutionPolicy Bypass -File Stash/tools/copy-game-libs.ps1 -GameRoot "C:\Program Files (x86)\Steam\steamapps\common\Schedule I"
+dotnet build ScheduleOne-Sideload -c Release
+```
+
+The DLL is in `ScheduleOne-Sideload/bin/Release/net6.0/`. [Stash](https://github.com/DooDesch-Mods/ScheduleOne-Stash) holds the build files my mods share, and the
+script copies the DLLs you need out of your own game. Pull requests are welcome.
+
 ## Use as a dependency
 
 If your mod needs what Sideload provides, use Sideload as a dependency instead of copying its code.
