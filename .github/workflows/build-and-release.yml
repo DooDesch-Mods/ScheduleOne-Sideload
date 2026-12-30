@@ -100,6 +100,10 @@ jobs:
 
           echo "version=${TAG#v}" >> $GITHUB_OUTPUT
 
+      # A Thunderstore package can hold the number after its tag (see thunderstore.yml); a new release skips it.
+      - name: Preflight - Thunderstore does not have this version yet
+        uses: DooDesch-Mods/.github/thunderstore/version-guard@main
+
       - name: Extract release notes from CHANGELOG.md
         id: changelog
         run: |
